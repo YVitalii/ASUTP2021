@@ -1,0 +1,128 @@
+@startuml trp08_simulator_constructor
+title TRP08 Simulator_regs
+group this.regs
+    switch (this.regs[key]?)
+
+    case ("tT")
+        switch(?)
+        case ("set(v)")
+           :this.regs["tT"]._value = v;
+           if (this.activeStep != null) then (true)
+                :this.activeStep.setPoint=v;
+           endif
+        case ("get()")
+           :return this.regs["tT"]._value; 
+        endswitch
+    
+    case ("H")
+        switch(?)
+        case ("set(v)")
+           :this.regs["H"]._value = v;
+           if (this.activeStep.id == "heating") then (true)
+                :this.activeStep.H=v;
+           endif
+        case ("get()")
+           :return this.regs["H"]._value; 
+        endswitch
+
+     case ("Y")
+        switch(?)
+        case ("set(v)")
+           :this.regs["Y"]._value = v;
+           if (this.activeStep.id == "holding") then (true)
+                :this.activeStep.Y=v;
+           endif
+        case ("get()")
+           :return this.regs["Y"]._value; 
+        endswitch
+
+    case ("o")
+        switch(?)
+        case ("set(v)")
+           :this.regs["o"]._value = v;
+           if (this.regulator.id == "pid") then (true)
+                :this.regulator.kp=v;
+           else if (this.regulator.id == "poz") then (true)
+                :this.regulator.dT.min=v;
+                :this.regulator.dT.max=0;
+           endif
+        case ("get()")
+           :return this.regs["o"]._value; 
+        endswitch
+
+    case ("ti")
+        switch(?)
+        case ("set(v)")
+           :this.regs["ti"]._value = v;
+           if (this.regulator.id == "pid") then (true)
+                :this.regulator.ki=v;
+           endif
+        case ("get()")
+           :return this.regs["ti"]._value; 
+        endswitch
+    
+    case ("td")
+        switch(?)
+        case ("set(v)")
+           :this.regs["td"]._value = v;
+           if (this.regulator.id == "pid") then (true)
+                :this.regulator.kd=v;
+           endif
+        case ("get()")
+           :return this.regs["td"]._value; 
+        endswitch
+    
+    case ("regMode")
+        switch(?)       
+        case ("set(v)")
+            switch (v?)
+            case ("pid")
+                :this.regulator = this.pid;
+            case ("poz")
+                :this.regulator = this.poz;
+            endswitch
+            :this.regs["regMode"]._value = v;
+        case ("get()")
+           :return this.regs["regMode"]._value; 
+        endswitch
+    
+    case ("timer")
+        switch(?)
+        case ("set(v)")
+            :throw new 
+            Error("Read only register");
+        case ("get()")
+         if (this.activeStep != null) then (true)
+           :return this.activeStep.timer; 
+         else
+           :return 0;
+         endif
+        endswitch
+    
+    case ("T")
+        switch(?)
+        case ("set(v)")
+            :throw new 
+            Error("Read only register");
+        case ("get()")
+           :return this.regulator.processValue;
+        endswitch
+
+    endswitch  
+
+end group
+
+note left
+    // оперативні параметри
+    this.regs = {
+     tT: 100, // °C
+     H: 100, // хв
+     Y: 100, // хв
+     regMode:1, // 1 - ПІД, 2 - ПОЗ 
+     o: 2, // ПОЗ=dT; ПІД=kp 
+     ti: 0, // ПІД=ki 
+     td: 0, // ПІД=kd 
+    };
+end note
+
+@enduml

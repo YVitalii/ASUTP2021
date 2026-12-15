@@ -2,14 +2,14 @@
 @startuml trp08_simulator_constructor
 title TRP08 Simulator_constructor
 start
-   :this.regs;
+  :this.regs;
    note right
     // оперативні параметри
     this.regs = {
         o: 2,
         ti: 0,
         td: 0,
-        tT: 100,
+        tT: 1 00,
         regMode:1,
         H: "0010",
         Y:"0010",
