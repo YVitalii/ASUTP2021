@@ -6,7 +6,7 @@ class ClassThermoStep {
    * @property {String} props.ln - заголовок для логування
    * @property {Object} props.regs - регістри кроку
    * @property {Number} props.regs.tT - цільова температура
-   * @property {Object} props.regs.dT={min:-2, max:null} - відхилення від цілі; null = межа не задана
+   * @property {Object} props.regs.dT={min:null, max:null} - відхилення від цілі; null = межа вимкнена
    * @property {Number} props.startTime - час початку кроку
    * @property {Number} props.lastChangeTime - час останньої зміни this.state
    * @property {Object} props.regulator - регулятор кроку
@@ -31,7 +31,7 @@ class ClassThermoStep {
 
   /**
    * Доповнює dT значеннями за замовчуванням.
-   * Пропущена або порожня межа береться з base, інакше min=-2, max=null.
+   * Пропущена або порожня межа лишається null: нижня межа вимкнена.
    */
   normalizeDT(dT, base = { min: null, max: null }) {
     const source = dT && typeof dT === "object" ? dT : {};

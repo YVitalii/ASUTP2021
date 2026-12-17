@@ -7,7 +7,7 @@ import path from "path";
 
 const require = createRequire(import.meta.url);
 const ThermoRegulator = require("../ThermoRegulator.js");
-const Furnace = require("../../../furnaceModel/ClassFurnaceModel.js");
+const Furnace = require("../../furnaceModel/ClassFurnaceModel.js");
 
 const logFile = path.resolve(
   "E:/node/ASUTP2021/tests/testEntity/loggerManager/2026-12-17_14-15.log",

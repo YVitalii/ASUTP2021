@@ -335,4 +335,29 @@ describe("ThermoRegulator", () => {
     expect(device.activeStep).toBe(null);
     expect(device.pid.going).toBe(0);
   });
+
+  it("getState знімає регістри, складові регулятора і стан", () => {
+    const device = make({ id: "state" });
+    device.pid.output = 12;
+    device.pid.qp = 3;
+    device.pid.qi = 4;
+    device.pid.qt = 5;
+
+    expect(device.getState()).toMatchObject({
+      tT: 100,
+      H: 100,
+      Y: 100,
+      regMode: 1,
+      o: 2,
+      ti: 0,
+      td: 0,
+      timer: 0,
+      maxT: 450,
+      output: 12,
+      qp: 3,
+      qi: 4,
+      qt: 5,
+      state: "waiting",
+    });
+  });
 });

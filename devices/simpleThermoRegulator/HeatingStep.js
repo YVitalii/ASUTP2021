@@ -1,7 +1,7 @@
 const ClassThermoStep = require("./ClassThermoStep");
 
 const ClassLinearFunction =
-  require("../../../tools/general.js").ClassLinearFunction;
+  require("../../tools/general.js").ClassLinearFunction;
 
 class HeatingStep extends ClassThermoStep {
   /**
@@ -66,8 +66,6 @@ class HeatingStep extends ClassThermoStep {
     this.setPoint = setPoint;
     this.regulator.setPoint = setPoint;
 
-    super.calculate();
-    if (this.state !== "going") return false;
     const pv = this.PV;
 
     const min = this.regs.dT.min;

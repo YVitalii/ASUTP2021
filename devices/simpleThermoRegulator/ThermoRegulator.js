@@ -1,8 +1,8 @@
 const path = require("path");
-const loadConfigSync = require("../../../tools/loadConfigSync.js");
-const ClassGeneral = require("../../../ClassGeneral.js");
-const PID = require("../../../controllers/PID/ClassPIDregulator.js");
-const POS = require("../../../controllers/POS/ClassPOSregulator.js");
+const loadConfigSync = require("../../tools/loadConfigSync.js");
+const ClassGeneral = require("../../ClassGeneral.js");
+const PID = require("../../controllers/PID/ClassPIDregulator.js");
+const POS = require("../../controllers/POS/ClassPOSregulator.js");
 const HeatingStep = require("./HeatingStep");
 const HoldingStep = require("./HoldingStep");
 const { buildRegs, defaultRegs } = require("./ThermoRegulator_Regs");
@@ -140,6 +140,18 @@ class ThermoRegulator extends ClassGeneral {
         this.stop("error");
       }
     }
+  }
+
+  getState() {
+    const reg = this.regulator;
+    return {
+      ...this.regs,
+      output: reg.output ?? 0,
+      qp: reg.qp ?? 0,
+      qi: reg.qi ?? 0,
+      qt: reg.qt ?? 0,
+      state: this.state,
+    };
   }
 }
 

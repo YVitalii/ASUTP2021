@@ -53,7 +53,7 @@ describe("HoldingStep", () => {
     );
     expect(step.Y).toBe(0);
     expect(step.state).toBe("waiting");
-    expect(step.regs.dT).toEqual({ min: -2, max: null });
+    expect(step.regs.dT).toEqual({ min: null, max: null });
   });
 
   it("без регулятора start завершується помилкою", () => {

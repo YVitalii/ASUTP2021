@@ -42,6 +42,7 @@ class PID extends ClassGeneral {
     this.output = 0;
     this.qp = 0;
     this.qi = 0;
+    this.qt = 0;
     this.inputRange = params.inputRange
       ? params.inputRange
       : { min: 0, max: 100 };
@@ -203,6 +204,7 @@ class PID extends ClassGeneral {
 
     // обчислення диференціальної складової
     let qd = this.kd * (this.error - this.errorPrev);
+    this.qt = qd;
     // вихідний сигнал
     this.output = qp + qi + qd;
 

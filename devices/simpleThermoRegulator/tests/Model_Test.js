@@ -1,9 +1,9 @@
-const Furnace = require("../../../furnaceModel/ClassFurnaceModel");
+const Furnace = require("../../furnaceModel/ClassFurnaceModel");
 const furnace = new Furnace({
   power: 7000,
 });
 
-const ClassPid = require("../../../../controllers/PID/ClassPIDregulator");
+const ClassPid = require("../../../controllers/PID/ClassPIDregulator");
 
 const pid = new ClassPid({
   id: "pid_furnace",

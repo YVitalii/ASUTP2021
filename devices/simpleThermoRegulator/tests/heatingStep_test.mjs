@@ -55,7 +55,7 @@ describe("HeatingStep", () => {
     expect(step.regulator).toBe(regulator);
     expect(step.state).toBe("waiting");
     expect(step.regs.tT).toBe(0);
-    expect(step.regs.dT).toEqual({ min: -2, max: null });
+    expect(step.regs.dT).toEqual({ min: null, max: null });
     expect(step.period).toBe(60);
   });
 
@@ -71,7 +71,7 @@ describe("HeatingStep", () => {
     });
 
     expect(onlyMin.regs.dT).toEqual({ min: -2, max: null });
-    expect(onlyMax.regs.dT).toEqual({ min: -2, max: 4 });
+    expect(onlyMax.regs.dT).toEqual({ min: null, max: 4 });
   });
 
   it("без регулятора start завершується помилкою", () => {
