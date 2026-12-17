@@ -28,10 +28,6 @@ class PID extends ClassGeneral {
    * @param {number} params.kiError=(100/kp)*0.9 - величина помилки PV, при якій інтегральна складова не рахується
    * @param {number} [params.kd=0] - The derivative gain.
    * @param {number} [params.setPoint=0] - The desired set point.
-   * @param {number} [params.period=1000] - ms, period between calculation
-   * @param {async Function} params.getPV - async функція для отримання поточного Process Value
-   * @param {async Function} params.setOutput - async функція для встановлення поточної потужності
-   * @param {boolean} [params.autoCalculation=true] - автоматичний розрахунок регулятора з періодом params.period
    */
 
   constructor(params = {}) {
@@ -42,7 +38,10 @@ class PID extends ClassGeneral {
 
     this.manual = false; //
     this.realSetPoint = 0; //  цільова точка в одиницях процесу (не переведена в %)
-    this.period = params.period ? params.period * 1000 : 1000; //ms
+    this.going = 0;
+    this.output = 0;
+    this.qp = 0;
+    this.qi = 0;
     this.inputRange = params.inputRange
       ? params.inputRange
       : { min: 0, max: 100 };
@@ -62,16 +61,6 @@ class PID extends ClassGeneral {
       y2: 100,
     });
 
-    if (!params.getPV && typeof params.getPV !== "function")
-      throw new Error("getPV() function is not defined");
-    this.getPV = params.getPV;
-    this.autoCalculation = params.autoCalculation
-      ? params.autoCalculation
-      : true;
-
-    if (!params.setOutput && typeof params.setOutput !== "function")
-      throw new Error("setOutput() function is not defined");
-    this.setOutput = params.setOutput;
     this._processValue = 0;
     this._kp = params.kp ? params.kp : 0;
     this._ki = params.ki ? params.ki : 0;
@@ -114,7 +103,6 @@ class PID extends ClassGeneral {
           setPoint ? setPoint : this.realSetPoint
         }; normalizedSetPoint=${this.setPoint}%; kiError=${this.kiError}`,
     );
-    this.calculate();
   }
 
   stop() {
@@ -125,7 +113,7 @@ class PID extends ClassGeneral {
 
   /**
    * Встановлює оперативні уставки, які передані в params.
-   * Відсутні поля не змінюються. getPV, setOutput та id ігноруються.
+   * Відсутні поля не змінюються. getPV, setOutput, period, autoCalculation та id ігноруються.
    *
    * @param {Object} [params={}]
    * @param {number} [params.kp]
@@ -133,30 +121,15 @@ class PID extends ClassGeneral {
    * @param {number} [params.kd]
    * @param {number} [params.setPoint] - ціль в одиницях процесу
    * @param {number} [params.kiError]
-   * @param {number} [params.period] - с, період між розрахунками
-   * @param {boolean} [params.autoCalculation]
    * @param {boolean} [params.manual]
    */
   setParams(params = {}) {
     if (!params || typeof params !== "object") return this;
-    const keys = [
-      "kp",
-      "ki",
-      "kd",
-      "setPoint",
-      "kiError",
-      "period",
-      "autoCalculation",
-      "manual",
-    ];
+    const keys = ["kp", "ki", "kd", "setPoint", "kiError", "manual"];
     const applied = {};
     for (const key of keys) {
       if (params[key] === undefined) continue;
-      if (key === "period")
-        this.period = params.period ? Number(params.period) * 1000 : 1000;
-      else if (key === "autoCalculation")
-        this.autoCalculation = params.autoCalculation === true;
-      else if (key === "manual") this.manual = params.manual === true;
+      if (key === "manual") this.manual = params.manual === true;
       else this[key] = params[key];
       applied[key] = params[key];
     }
@@ -165,24 +138,50 @@ class PID extends ClassGeneral {
     return this;
   }
 
-  async calculate() {
+  /**
+   * Переносить регістри терморегулятора: tT → setPoint, o → kp, ti → ki, td → kd.
+   * @param {Object} [regs={}]
+   */
+  setRegs(regs = {}) {
+    if (!regs || typeof regs !== "object") return this;
+    const params = {};
+    if (regs.tT !== undefined) params.setPoint = regs.tT;
+    if (regs.o !== undefined) params.kp = regs.o;
+    if (regs.ti !== undefined) params.ki = regs.ti;
+    if (regs.td !== undefined) params.kd = regs.td;
+    return this.setParams(params);
+  }
+
+  /** Потужність у діапазоні outputRange, відображена на 0..100 %. */
+  getOutput() {
+    return this.normalizeOutput.get(this.output);
+  }
+
+  /**
+   * Один крок розрахунку. Зовнішній код передає поточне значення і сам викликає метод.
+   * @param {number} processValue - поточне значення процесу
+   * @returns {number} потужність, як раніше йшла в setOutput
+   */
+  calculate(processValue) {
     let trace = 1,
       ln = this.ln + `calculate()::`;
-    if (this.going === 0) {
-      await this.setOutput(0);
-      return this.normalizeOutput.get(this.output);
+    const input = Number(processValue);
+    if (!Number.isFinite(input))
+      throw new Error("processValue must be a finite number");
+    this.processValue = input;
+
+    if (this.going !== 1) {
+      this.output = 0;
+      return 0;
     }
+    if (this.manual) return this.getOutput();
 
-    let input = await this.getPV();
-    // trace ? console.log(ln + `input=${input}`) : null;
+    const normalized = this._processValue;
     let msg = `Treal=${input.toFixed(2)};`;
-    if (this.manual) return this.output;
 
-    input = this.normalizeInput.get(input);
+    this.error = this.setPoint - normalized;
 
-    this.error = this.setPoint - input;
-
-    msg += ` SP=${this.setPoint}% → PV=${input.toFixed(
+    msg += ` SP=${this.setPoint}% → PV=${normalized.toFixed(
       1,
     )}%; error=${this.error.toFixed(2)};`;
 
@@ -199,6 +198,8 @@ class PID extends ClassGeneral {
 
     // обчислення пропорційної складової
     let qp = this.kp * this.error;
+    this.qp = qp;
+    this.qi = qi;
 
     // обчислення диференціальної складової
     let qd = this.kd * (this.error - this.errorPrev);
@@ -220,13 +221,7 @@ class PID extends ClassGeneral {
         )
       : null;
 
-    await this.setOutput(this.normalizeOutput.get(this.output));
-    if (this.autoCalculation) {
-      setTimeout(() => {
-        this.calculate();
-      }, this.period);
-    }
-    return this.normalizeOutput.get(this.output);
+    return this.getOutput();
   }
 
   get kp() {

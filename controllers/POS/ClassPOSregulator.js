@@ -25,65 +25,56 @@ class POSregulator extends ClassGeneral {
    * @param {number} [params.setPoint=0] - цільова температура, псевдонім SP
    * @param {{min:number, max:number}} [params.dSP={min:-1, max:0}] - зона гістерезису відносно SP
    * @param {number} [params.maxPower=100] - потужність увімкненого стану, 0..100
-   * @param {boolean} [params.autoCalculate=false] - циклічний розрахунок з періодом params.period
-   * @param {number} [params.period=1] - с, період між розрахунками в авторежимі
-   * @param {async Function} params.getPV - поточне значення процесу (температура)
-   * @param {async Function} params.setOutput - встановити потужність, %
    */
   constructor(params = {}) {
     params.ln = params.ln ? params.ln : "POSregulator::";
     super(params);
-
-    if (typeof params.getPV !== "function")
-      throw new Error("getPV() function is not defined");
-    if (typeof params.setOutput !== "function")
-      throw new Error("setOutput() function is not defined");
-
-    this.getPV = params.getPV;
-    this.setOutput = params.setOutput;
-
-    this.period = 1000;
-    this.autoCalculate = false;
 
     this._SP = 0;
     this._dSP = { min: -1, max: 0 };
     this._maxPower = 100;
     this._heating = false;
     this._output = 0;
+    this.processValue = 0;
     this.going = 0;
-    this._timer = null;
 
     this.setParams(params);
   }
 
   /**
    * Встановлює оперативні уставки, які передані в params.
-   * Відсутні поля не змінюються. getPV, setOutput та id ігноруються.
+   * Відсутні поля не змінюються. getPV, setOutput, period, autoCalculate та id ігноруються.
    *
    * @param {Object} [params={}]
    * @param {number} [params.setPoint] - цільова температура
    * @param {number} [params.SP] - цільова температура
    * @param {{min:number, max:number}} [params.dSP]
    * @param {number} [params.maxPower] - 0..100
-   * @param {boolean} [params.autoCalculate]
-   * @param {number} [params.period] - с, період авторозрахунку
    */
   setParams(params = {}) {
     if (!params || typeof params !== "object") return this;
-    const keys = ["SP", "setPoint", "dSP", "maxPower", "autoCalculate", "period"];
+    const keys = ["SP", "setPoint", "dSP", "maxPower"];
     const applied = {};
     for (const key of keys) {
       if (params[key] === undefined) continue;
-      if (key === "period")
-        this.period = params.period ? Number(params.period) * 1000 : 1000;
-      else if (key === "autoCalculate")
-        this.autoCalculate = params.autoCalculate === true;
-      else this[key] = params[key];
+      this[key] = params[key];
       applied[key] = params[key];
     }
     if (Object.keys(applied).length)
       log("i", this.ln + "setParams()::", applied);
     return this;
+  }
+
+  /**
+   * Переносить регістри терморегулятора: tT → setPoint, o → dSP.min (dSP.max = 0).
+   * @param {Object} [regs={}]
+   */
+  setRegs(regs = {}) {
+    if (!regs || typeof regs !== "object") return this;
+    const params = {};
+    if (regs.tT !== undefined) params.setPoint = regs.tT;
+    if (regs.o !== undefined) params.dSP = { min: regs.o, max: 0 };
+    return this.setParams(params);
   }
 
   start(SP = undefined) {
@@ -94,9 +85,8 @@ class POSregulator extends ClassGeneral {
       "i",
       this.ln +
         "start()::" +
-        `SP=${this.SP}; dSP.min=${this.dSP.min}; dSP.max=${this.dSP.max}; maxPower=${this.maxPower}; autoCalculate=${this.autoCalculate}`,
+        `SP=${this.SP}; dSP.min=${this.dSP.min}; dSP.max=${this.dSP.max}; maxPower=${this.maxPower}`,
     );
-    return this.calculate();
   }
 
   stop() {
@@ -104,32 +94,28 @@ class POSregulator extends ClassGeneral {
     this.going = 0;
     this._heating = false;
     this._output = 0;
-    if (this._timer) {
-      clearTimeout(this._timer);
-      this._timer = null;
-    }
-    return this.setOutput(0);
   }
 
-  async calculate() {
-    let ln = this.ln + "calculate()::";
+  /** Потужність увімкненого стану або 0. */
+  getOutput() {
+    return this._output;
+  }
 
-    if (this.going === 0) {
+  /**
+   * Один крок розрахунку. Зовнішній код передає поточну температуру і сам викликає метод.
+   * @param {number} processValue
+   * @returns {number}
+   */
+  calculate(processValue) {
+    const pv = Number(processValue);
+    if (!Number.isFinite(pv))
+      throw new Error("processValue must be a finite number");
+    this.processValue = pv;
+
+    if (this.going !== 1) {
       this._heating = false;
       this._output = 0;
-      await this.setOutput(0);
       return 0;
-    }
-
-    const pv = Number(await this.getPV());
-    if (this.going === 0) {
-      this._heating = false;
-      this._output = 0;
-      await this.setOutput(0);
-      return 0;
-    }
-    if (!Number.isFinite(pv)) {
-      throw new Error(ln + `getPV() повернув нечислове значення: ${pv}`);
     }
 
     const low = this.SP + this.dSP.min;
@@ -139,27 +125,7 @@ class POSregulator extends ClassGeneral {
     else if (pv <= low) this._heating = true;
 
     this._output = this._heating ? this.maxPower : 0;
-
-    if (this.going === 0) {
-      this._heating = false;
-      this._output = 0;
-      await this.setOutput(0);
-      return 0;
-    }
-
-    await this.setOutput(this._output);
-
-    if (this.autoCalculate && this.going === 1) {
-      if (this._timer) clearTimeout(this._timer);
-      this._timer = setTimeout(() => {
-        this._timer = null;
-        this.calculate().catch((err) => {
-          log("e", ln, err && err.message ? err.message : err);
-        });
-      }, this.period);
-    }
-
-    return this._output;
+    return this.getOutput();
   }
 
   get SP() {
@@ -210,7 +176,7 @@ class POSregulator extends ClassGeneral {
   }
 
   /**
-   * @returns {{value:number, SP:number, dSP:{min:number,max:number}, maxPower:number, output:number, heating:boolean, autoCalculate:boolean}}
+   * @returns {{value:number, SP:number, dSP:{min:number,max:number}, maxPower:number, output:number, heating:boolean}}
    */
   getState() {
     return {
@@ -223,7 +189,6 @@ class POSregulator extends ClassGeneral {
       maxPower: this.maxPower,
       output: this.output,
       heating: this._heating,
-      autoCalculate: this.autoCalculate,
     };
   }
 }

@@ -34,17 +34,17 @@ function buildRegs(host) {
   Object.defineProperties(host.regs, {
     tT: field("tT", (v) => {
       host._tT = v;
-      if (host.currentStep != null) host.currentStep.setPoint = v;
+      if (host.activeStep != null) host.activeStep.setPoint = v;
     }),
     H: field("H", (v) => {
       host._H = v;
-      const step = host.currentStep;
+      const step = host.activeStep;
       if (step && (step.id == "heating" || step instanceof HeatingStep))
         step.H = v;
     }),
     Y: field("Y", (v) => {
       host._Y = v;
-      const step = host.currentStep;
+      const step = host.activeStep;
       if (step && (step.id == "holding" || step instanceof HoldingStep))
         step.Y = v;
     }),
@@ -81,10 +81,10 @@ function buildRegs(host) {
     timer: {
       enumerable: true,
       get() {
-        return host.currentStep != null ? host.currentStep.timer : 0;
+        return host.activeStep != null ? host.activeStep.timer : 0;
       },
       set() {
-        throw new Error("Read only register");
+        // значення береться з activeStep.timer
       },
     },
     T: {
@@ -92,8 +92,17 @@ function buildRegs(host) {
       get() {
         return host.regulator.processValue;
       },
-      set() {
-        throw new Error("Read only register");
+      set(value) {
+        host.regulator.processValue = num(value, "T");
+      },
+    },
+    maxT: {
+      enumerable: true,
+      get() {
+        return host.maxT;
+      },
+      set(value) {
+        host.maxT = num(value, "maxT");
       },
     },
   });

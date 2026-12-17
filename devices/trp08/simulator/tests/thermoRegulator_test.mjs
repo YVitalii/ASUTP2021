@@ -54,9 +54,11 @@ describe("ThermoRegulator", () => {
       ru: "Терморегулятор",
     });
     expect(device.maxT).toBe(450);
+    expect(device.regs.maxT).toBe(450);
+    expect(device.pid.inputRange).toEqual({ min: -10, max: 450 * 1.01 });
     expect(device.period).toBe(null);
     expect(device.state).toBe("waiting");
-    expect(device.currentStep).toBe(null);
+    expect(device.activeStep).toBe(null);
     expect(device.heatingStep).toBeInstanceOf(HeatingStep);
     expect(device.holdingStep).toBeInstanceOf(HoldingStep);
     expect(device.heatingStep.id).toBe("heating");
@@ -66,7 +68,6 @@ describe("ThermoRegulator", () => {
     expect(device.heatingStep.state).toBe("waiting");
     expect(device.holdingStep.state).toBe("waiting");
     expect(device.regulator).toBe(device.pid);
-    expect(device.pid.autoCalculation).toBe(false);
     expect(device.regs.tT).toBe(100);
     expect(device.regs.H).toBe(100);
     expect(device.regs.Y).toBe(100);
@@ -80,9 +81,9 @@ describe("ThermoRegulator", () => {
   it("приймає maxT і period", () => {
     const device = make({ maxT: 600, period: 2 });
     expect(device.maxT).toBe(600);
+    expect(device.regs.maxT).toBe(600);
+    expect(device.pid.inputRange).toEqual({ min: -10, max: 600 * 1.01 });
     expect(device.period).toBe(2);
-    expect(device.pid.period).toBe(2000);
-    expect(device.poz.period).toBe(2000);
     expect(device.heatingStep.period).toBe(2);
     expect(device.holdingStep.period).toBe(2);
   });
@@ -123,7 +124,7 @@ describe("ThermoRegulator", () => {
       id: "heating",
     });
     heating.id = "heating";
-    device.currentStep = heating;
+    device.activeStep = heating;
 
     device.regs.tT = 180;
     device.regs.H = 40;
@@ -135,7 +136,7 @@ describe("ThermoRegulator", () => {
 
     const holding = new HoldingStep({ regulator: device.pid });
     holding.id = "holding";
-    device.currentStep = holding;
+    device.activeStep = holding;
     device.regs.Y = 25;
     device.regs.H = 7;
 
@@ -143,19 +144,19 @@ describe("ThermoRegulator", () => {
     expect(holding.H).toBeUndefined();
   });
 
-  it("timer і T лише читаються", () => {
+  it("T записує температуру, timer читається з кроку", () => {
     const device = make();
-    expect(device.regs.timer).toBe(0);
-    expect(() => {
-      device.regs.timer = 5;
-    }).toThrow("Read only register");
-    expect(() => {
-      device.regs.T = 5;
-    }).toThrow("Read only register");
+    device.regs.T = 25;
+    expect(device.regs.T).toBeCloseTo(25, 5);
+    expect(device.pid.processValue).toBeCloseTo(25, 5);
 
-    device.currentStep = { id: "holding", timer: 4000 };
+    expect(device.regs.timer).toBe(0);
+    device.regs.timer = 5;
+    expect(device.regs.timer).toBe(0);
+
+    device.activeStep = { id: "holding", timer: 4000 };
+    device.regs.timer = 5;
     expect(device.regs.timer).toBe(4000);
-    expect(device.regs.T).toBe(device.pid.processValue);
   });
 
   it("без файла створює ${id}.cfg зі значеннями за замовчуванням", () => {
@@ -200,5 +201,138 @@ describe("ThermoRegulator", () => {
     expect(device.poz.dSP).toEqual({ min: -5, max: 0 });
     expect(device.regs.ti).toBe(0.2);
     expect(device.regs.td).toBe(0.3);
+  });
+
+  it("start передає регістри регулятору і запускає крок нагріву", () => {
+    const device = make({ id: "run" });
+    device.regs.o = 4;
+    device.regs.ti = 0.3;
+    device.regs.td = 0.1;
+    device.regs.tT = 180;
+    device.pid.processValue = 20;
+
+    device.start();
+
+    expect(device.pid.kp).toBe(4);
+    expect(device.pid.ki).toBe(0.3);
+    expect(device.pid.kd).toBe(0.1);
+    expect(device.pid.going).toBe(1);
+    expect(device.state).toBe("heating");
+    expect(device.activeStep).toBe(device.heatingStep);
+    expect(device.heatingStep.state).toBe("going");
+    expect(device.heatingStep.H).toBe(100);
+    expect(device.heatingStep.regs.tT).toBe(180);
+    expect(device.heatingStep.startT).toBeCloseTo(20, 5);
+    expect(device.pid.realSetPoint).toBeCloseTo(20, 5);
+
+    device.start();
+    expect(device.state).toBe("heating");
+    expect(device.heatingStep.state).toBe("going");
+    expect(device.pid.going).toBe(1);
+  });
+
+  it("start у позиційному режимі задає зону з o", () => {
+    const device = make({ id: "poz-run" });
+    device.regs.regMode = 2;
+    device.regs.o = -4;
+    device.regs.tT = 90;
+    device.poz.processValue = 30;
+
+    device.start();
+
+    expect(device.regulator).toBe(device.poz);
+    expect(device.poz.dSP).toEqual({ min: -4, max: 0 });
+    expect(device.poz.going).toBe(1);
+    expect(device.activeStep).toBe(device.heatingStep);
+    expect(device.heatingStep.startT).toBe(30);
+    expect(device.poz.setPoint).toBe(30);
+  });
+
+  it("calculate у waiting лише оновлює T", async () => {
+    let t = 33;
+    const device = make({
+      id: "wait-calc",
+      getPV: async () => t,
+    });
+
+    await device.calculate();
+
+    expect(device.state).toBe("waiting");
+    expect(device.activeStep).toBe(null);
+    expect(device.regs.T).toBeCloseTo(33, 5);
+    expect(device.heatingStep.state).toBe("waiting");
+  });
+
+  it("calculate веде нагрів, потім витримку і завершує програму", async () => {
+    let t = 20;
+    const device = make({
+      id: "run-calc",
+      period: 60,
+      getPV: async () => t,
+    });
+    device.regs.Y = 1;
+    device.pid.processValue = 20;
+    device.start();
+    device.heatingStep.regs.dT.min = -2;
+
+    await device.calculate();
+    expect(device.state).toBe("heating");
+    expect(device.activeStep).toBe(device.heatingStep);
+    expect(device.heatingStep.state).toBe("going");
+    expect(device.regs.T).toBeCloseTo(20, 5);
+
+    t = 100;
+    await device.calculate();
+    expect(device.heatingStep.state).toBe("finish");
+    expect(device.state).toBe("heating");
+
+    await device.calculate();
+    expect(device.state).toBe("holding");
+    expect(device.activeStep).toBe(device.holdingStep);
+    expect(device.holdingStep.state).toBe("finish");
+
+    await device.calculate();
+    expect(device.state).toBe("finished");
+    expect(device.activeStep).toBe(null);
+    expect(device.pid.going).toBe(0);
+
+    t = 10;
+    await device.calculate();
+    expect(device.state).toBe("finished");
+  });
+
+  it("помилка кроку зупиняє регулятор зі станом error", async () => {
+    let t = 20;
+    const device = make({
+      id: "err-calc",
+      period: 60,
+      getPV: async () => t,
+    });
+    device.pid.processValue = 20;
+    device.start();
+    device.heatingStep.regs.dT.max = 5;
+    t = 200;
+
+    await device.calculate();
+
+    expect(device.state).toBe("error");
+    expect(device.activeStep).toBe(null);
+    expect(device.pid.going).toBe(0);
+  });
+
+  it("T вище regs.maxT зупиняє регулятор з Over heating", async () => {
+    const device = make({
+      id: "overheat",
+      maxT: 450,
+      getPV: async () => 451,
+    });
+    device.pid.processValue = 20;
+    device.start();
+
+    await expect(device.calculate()).rejects.toThrow("Over heating");
+    expect(device.state).toBe("error");
+    expect(device.regs.T).toBeCloseTo(451, 5);
+    expect(device.activeStep).toBe(null);
+    expect(device.pid.going).toBe(0);
   });
 });

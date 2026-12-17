@@ -16,7 +16,7 @@ class ThermoRegulator extends ClassGeneral {
    * @param {String} props.homeDir - тека файлу налаштувань ${id}.cfg
    * @param {async Function} props.getPV - поточна температура
    * @param {async Function} props.setOut - встановити потужність
-   * @param {Number} [props.maxT=450] - максимальна температура шкали ПІД
+   * @param {Number} [props.maxT=450] - межа перегріву, °C; шкала ПІД −10…maxT*1.01
    * @param {Number|null} [props.period=null] - с, період розрахунку; null = не задавати
    */
   constructor(props = {}) {
@@ -51,26 +51,15 @@ class ThermoRegulator extends ClassGeneral {
 
     this.pid = new PID({
       id: "pid",
-      getPV: this.getPV,
-      setOutput: this.setOut,
-      inputRange: { min: 0, max: this.maxT },
+      inputRange: { min: -10, max: this.maxT * 1.01 },
     });
-    this.pid.autoCalculation = false;
 
     this.poz = new POS({
       id: "poz",
-      getPV: this.getPV,
-      setOutput: this.setOut,
-      autoCalculate: false,
     });
 
-    if (this.period != null) {
-      this.pid.period = this.period * 1000;
-      this.poz.period = this.period * 1000;
-    }
-
     this.regulator = this.pid;
-    this.currentStep = null; // null → heating → holding → null
+    this.activeStep = null; // null → heating → holding → null
     this.state = "waiting"; // waiting, heating, holding, error, finished
     buildRegs(this);
     this._loadCfg();
@@ -99,6 +88,58 @@ class ThermoRegulator extends ClassGeneral {
       if (loaded[key] !== undefined) values[key] = loaded[key];
     }
     this._applyRegs(values);
+  }
+
+  start() {
+    this.regulator.setRegs(this.regs);
+    this.regulator.start();
+    if (this.state != "waiting") this.stop();
+    this.state = "heating";
+    this.activeStep = this.heatingStep;
+    this.activeStep.start(this.regs);
+  }
+
+  stop(state = "waiting") {
+    if (this.activeStep && typeof this.activeStep.stop === "function")
+      this.activeStep.stop();
+    if (this.regulator) this.regulator.stop();
+    this.activeStep = null;
+    this.state = state;
+  }
+
+  error(description) {
+    this.stop("error");
+    throw new Error(description);
+  }
+
+  async calculate() {
+    this.regs.T = await this.getPV();
+    if (this.regs.T > this.regs.maxT) this.error("Over heating");
+    if (
+      this.state === "waiting" ||
+      this.state === "error" ||
+      this.state === "finished"
+    )
+      return;
+
+    const stepState = this.activeStep && this.activeStep.state;
+    if (stepState === "finish" || stepState === "finished") {
+      if (this.state === "heating") {
+        this.state = "holding";
+        this.activeStep = this.holdingStep;
+        this.activeStep.start(this.regs);
+      } else this.stop("finished");
+    }
+
+    if (this.activeStep && this.activeStep.state === "going") {
+      await this.regulator.calculate(this.regs.T);
+      try {
+        this.activeStep.calculate();
+        this.regs.timer = this.activeStep.timer;
+      } catch (err) {
+        this.stop("error");
+      }
+    }
   }
 }
 
