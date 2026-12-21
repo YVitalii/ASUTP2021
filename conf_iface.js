@@ -41,9 +41,7 @@ if (emulateDevices) {
   }
 }
 
-const Iface = emulateDevices
-  ? require("./rs485/class_RS485_iface_emulator.js")
-  : require("./rs485/class_RS485_iface_real.js");
+const Iface = require("./rs485/class_RS485_iface_real.js");
 
 let portId = "w2",
   portHeader = `${portId}(${comId})`;

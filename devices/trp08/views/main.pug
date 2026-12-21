@@ -1,0 +1,7 @@
+-var _id = device.id;
+
+div.col.container.TRP08(id=_id)
+  h5 !{device.header.ua}
+  p T = #{res.regs.T && res.regs.T.value != null ? res.regs.T.value : "???"}
+  p tT = #{res.regs.tT && res.regs.tT.value != null ? res.regs.tT.value : "???"}
+  p state = #{res.regs.state && res.regs.state.value != null ? res.regs.state.value : "???"}

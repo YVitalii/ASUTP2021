@@ -14,6 +14,7 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
    * @param {Object} props.iface - об'єкт інтерфейсу до якого підключено цей прилад, повинен мати функцію send()
    * @param {Integer} props.addr - адреса приладу в iface
    * @param {Object} props.driver - драйвер приладу
+   * @param {Object} [props.emulator] - налаштування емулятора приладу
    * @param {Object} props.period.if - визначає затримки між запитами для різних ситуацій
    * @param {Integer} props.period.if.portNotOpened=5 - якщо порт не відкрито
    * @param {Integer} props.period.if.timeOut=5 - якщо прилад не відповідає
@@ -31,7 +32,7 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
     if (!props.iface || typeof props.iface.send != "function") {
       throw new Error(
         ln +
-          `"iface" for the device must be defined and must has the function "send"!`
+          `"iface" for the device must be defined and must has the function "send"!`,
       );
     }
     this.iface = props.iface;
@@ -40,7 +41,7 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
     if (typeof props.addr == "undefined" || props.addr == null) {
       throw new Error(
         ln +
-          `Address of the device must be defined! but: addr="${props.addr}" !`
+          `Address of the device must be defined! but: addr="${props.addr}" !`,
       );
     }
     this.addr = props.addr;
@@ -54,7 +55,7 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
     if (!props.driver || typeof props.driver.getRegPromise != "function") {
       throw new Error(
         ln +
-          `"driver" for the device must be defined and must has the function "getRegPromise"!`
+          `"driver" for the device must be defined and must has the function "getRegPromise"!`,
       );
     }
     this.driver = props.driver;
@@ -94,6 +95,27 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
 
     /** ознака відсутності звязку з приладом */
     this.offLine = false;
+
+    // налаштування емулятора: homeDir, period, furnace, maxT
+    this.emulatorProps = props.emulator || {};
+    this.furnace =
+      this.emulatorProps.furnace == null ? null : this.emulatorProps.furnace;
+    this.emulate = props.emulate == true;
+    if (this.emulate) {
+      if (!props.managerDir) {
+        throw new Error(
+          ln + `"managerDir" must be defined when props.emulate=true`,
+        );
+      }
+      const Emulator = require(props.managerDir + "/emulator");
+      const emulator = new Emulator({
+        ...this.emulatorProps,
+        addr: this.addr,
+        id: this.id + "_e",
+      });
+      this.iface.addDevice(emulator);
+      this.emulator = emulator;
+    }
   } // constructor
 
   /**
@@ -139,14 +161,14 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
 
     if (this.regs[reg.id] != undefined) {
       throw new Error(
-        ln + `Dublicate reg.id="${reg.id}"! This id already was defined!`
+        ln + `Dublicate reg.id="${reg.id}"! This id already was defined!`,
       );
     }
 
     if (!this.driver.has(reg.id)) {
       if (!this.driver.has(reg.driverRegName)) {
         throw new Error(
-          ln + `reg.id="${reg.id}" not defined in the device driver`
+          ln + `reg.id="${reg.id}" not defined in the device driver`,
         );
       }
     }
@@ -240,12 +262,13 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
                 ln,
                 `key=`,
                 key,
-                ":: Was requested the current value from device."
+                ":: Was requested the current value from device.",
               )
             : null;
           // ставимо в чергу запит на зчитування поточного значення регістра
           await this.getRegister(key);
         } // if (!this.offLine)
+        res[key] = this.regs[key].value;
       }
     }
     res.offLine = this.offLine;
@@ -266,7 +289,7 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
         ? log(
             "i",
             ln,
-            `Port not opened! errors=${errors}, waiting ${period} sek`
+            `Port not opened! errors=${errors}, waiting ${period} sek`,
           )
         : null;
       await dummyPromise(period * 1000);
@@ -307,7 +330,7 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
       ? log(
           "i",
           ln,
-          `Started: this.busy=${this.busy}; this.offLine=${this.offLine} this.errorCounter.value=${this.errorCounter.value}\n Wait port opening. `
+          `Started: this.busy=${this.busy}; this.offLine=${this.offLine} this.errorCounter.value=${this.errorCounter.value}\n Wait port opening. `,
         )
       : null;
     // очікуємо відкриття порту, якщо він ще не відкритий
@@ -321,7 +344,7 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
         ? log(
             "",
             ln,
-            `Device ${this.header.ua} are busy.Trying N:${i}. Waiting: ${period}s`
+            `Device ${this.header.ua} are busy.Trying N:${i}. Waiting: ${period}s`,
           )
         : null;
 
@@ -379,7 +402,7 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
           ? log(
               "",
               ln +
-                `errCounter=${this.errorCounter.value}. offLine=${this.offLine}. Try again.. ${i} after ${period}s`
+                `errCounter=${this.errorCounter.value}. offLine=${this.offLine}. Try again.. ${i} after ${period}s`,
             )
           : null;
         i++;
@@ -389,7 +412,10 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
     } while (!ok);
     // знімаємо ознаку зайнятості
     this.busy = false;
-    if (res[0].value != null) {
+    const resultValue = Array.isArray(res)
+      ? res[0] && res[0].value
+      : res && res.value;
+    if (resultValue != null) {
       // скидаємо лічильник помилок
       this.errorCounter.value = 0;
       // скидаємо ознаку, що прилад відсутній в мережі

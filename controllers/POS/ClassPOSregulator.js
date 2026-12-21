@@ -66,14 +66,14 @@ class POSregulator extends ClassGeneral {
   }
 
   /**
-   * Переносить регістри терморегулятора: tT → setPoint, o → dSP.min (dSP.max = 0).
+   * Переносить регістри терморегулятора: tT → setPoint, |o| → dSP.min зі знаком мінус (dSP.max = 0).
    * @param {Object} [regs={}]
    */
   setRegs(regs = {}) {
     if (!regs || typeof regs !== "object") return this;
     const params = {};
     if (regs.tT !== undefined) params.setPoint = regs.tT;
-    if (regs.o !== undefined) params.dSP = { min: regs.o, max: 0 };
+    if (regs.o !== undefined) params.dSP = { min: -Math.abs(regs.o), max: 0 };
     return this.setParams(params);
   }
 

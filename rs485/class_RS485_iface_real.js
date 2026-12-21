@@ -7,7 +7,10 @@
  */
 const ClassGeneral = require("../ClassGeneral.js");
 
-const SerialPort = require("serialport");
+const { emulateDevices } = require("../config.js");
+const SerialPort = emulateDevices
+  ? require("./serialport_emulator.js")
+  : require("serialport");
 const pug = require("pug");
 // функція для перевірки вхідного буфера на помилки
 const checkBuffer = require("./checkBuffer.js");
@@ -428,6 +431,17 @@ class IfaceRS485 extends ClassGeneral {
     task.cb(null, task.data);
     //викликаємо наступну ітерацію
     this.iterate();
+  }
+
+  /**
+   * Ставить емулятор приладу на шину serialport_emulator.
+   * @param {Object} device
+   */
+  addDevice(device) {
+    if (typeof this.serial.addDevice != "function") {
+      throw new Error(this.ln + "serial port cannot add devices");
+    }
+    this.serial.addDevice(device);
   }
 
   closePort() {

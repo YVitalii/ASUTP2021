@@ -51,7 +51,8 @@ function buildRegs(host) {
     o: field("o", (v) => {
       host._o = v;
       if (host.regulator.id == "pid") host.pid.kp = v;
-      else if (host.regulator.id == "poz") host.poz.dSP = { min: v, max: 0 };
+      else if (host.regulator.id == "poz")
+        host.poz.dSP = { min: -Math.abs(v), max: 0 };
     }),
     ti: field("ti", (v) => {
       host._ti = v;

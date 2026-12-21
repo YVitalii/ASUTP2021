@@ -10,11 +10,13 @@ class Trp08Simulator {
    * @param {Object} [props={}]
    * @param {String} props.id
    * @param {String} props.homeDir - тека файлу налаштувань регулятора
+   * @param {Number} props.addr - адреса приладу в мережі RS485
    * @param {Object|null} [props.furnaceModel=null] - модель печі; null → defaultFurnace()
    * @param {Number} [props.maxT=450] - межа перегріву, °C
    * @param {Number} [props.period=2] - період розрахунку, с
    */
   constructor(props = {}) {
+    this.addr = props.addr;
     this.furnaceModel =
       props.furnaceModel == null ? defaultFurnace() : props.furnaceModel;
     this.maxT =

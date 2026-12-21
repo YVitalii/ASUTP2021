@@ -44,51 +44,52 @@ let entity = new classEntityFurnace(props);
 
 // ------------- інтерфейс(и)
 const ifaceW2 = require("../../conf_iface.js").w2;
+const { emulateDevices } = require("../../config.js");
 
 // ----------------------------- прилади -----------------
 // --- менеджери
 const TRP08 = require("../../devices/trp08/manager.js");
 // const TRM251 = require("../../devices/OWEN_TRM251/manager.js");
-// --- створюємо та реєструємо прилад №1 - верхня зона той що стоїть в печі
-let settings = {
-  id: "furnace1",
-  addT: 0,
-  emulator: {
-    // налаштування емулятора приладу
-    minT: 0, // мінімальна температура печі для PID inputRange
-    maxT: props.maxT, // максимальна температура печі для PID inputRange
-    pid: undefined, // налаштування емулятора pid-регулятора
-    furnace: undefined, // налаштування емулятора печі ClassFurnaceModel.js
-  },
-};
-// --------- нижня зона -------------------
-let furnace1 = new TRP08(ifaceW2, 1, settings);
-entity.devicesManager.addDevice(settings.id, furnace1);
-// --------- середня зона -------------------
-settings.id = "furnace2";
-settings.addT = 3;
-let furnace2 = new TRP08(ifaceW2, 2, settings);
-entity.devicesManager.addDevice(settings.id, furnace2);
-// --------- середня зона -------------------
-settings.id = "furnace3";
-settings.addT = 6;
-let furnace3 = new TRP08(ifaceW2, 3, settings);
-entity.devicesManager.addDevice(settings.id, furnace3);
-console.log("==========================================================");
-console.log(
-  `furnace1.device === furnace2.device = ${furnace1.device === furnace2.device}`
-);
-console.log(
-  `furnace2.device === furnace3.device = ${furnace2.device === furnace3.device}`
-);
-console.log("==========================================================");
 
-// let furnaceUp = new TRP08(ifaceW2, 1, { id: "furnace", addT: 0 });
+function makeTrp08(addr, id, addT) {
+  return new TRP08({
+    iface: ifaceW2,
+    addr,
+    id,
+    addT,
+    emulate: !!emulateDevices,
+    emulator: {
+      homeDir: props.homeDir,
+      furnace: null,
+    },
+  });
+}
+
+// --------- нижня зона -------------------
+let furnace1 = makeTrp08(1, "furnace1", 0);
+entity.devicesManager.addDevice(furnace1.id, furnace1);
+// --------- середня зона -------------------
+let furnace2 = makeTrp08(2, "furnace2", 3);
+entity.devicesManager.addDevice(furnace2.id, furnace2);
+// --------- верхня зона -------------------
+let furnace3 = makeTrp08(3, "furnace3", 6);
+entity.devicesManager.addDevice(furnace3.id, furnace3);
+
+async function getRegister(id, reg) {
+  const dev = entity.devicesManager.getDevice(id);
+  if (emulateDevices && reg != "tT") {
+    await dev.calculate();
+    if (dev.regs[reg]) dev.regs[reg].timestamp = 0;
+  }
+  return await dev.getRegister(reg);
+}
+
+// let furnaceUp = new TRP08({ iface: ifaceW2, addr: 1, id: "furnace", addT: 0 });
 
 // let furnace = new TRM251({ iface: ifaceW2, addr: 1, id: "furnace", addT: 0 });
 
 // // --- створюємо та реєструємо прилад №2 -  центр камери
-// let dev2 = new TRP08(ifaceW2, 2, { id: "trp08n2", addT: 0 });
+// let dev2 = new TRP08({ iface: ifaceW2, addr: 2, id: "trp08n2", addT: 0 });
 // entity.devicesManager.addDevice(dev2.id, dev2);
 
 // --- створюємо та реєструємо прилад №3 -  MB110-8A
@@ -102,7 +103,8 @@ let taskThermal = entity.tasksManager.getTask("taskThermal");
 // console.log("dev3=", dev3.id);
 // console.dir(dev3);
 taskThermal.addDevice(furnace1);
-// taskThermal.addDevice(dev2);
+taskThermal.addDevice(furnace2);
+taskThermal.addDevice(furnace3);
 
 // --------------  налаштування менеджера логування процесу ----------------------
 var logger = entity.loggerManager;
@@ -123,14 +125,7 @@ logger.addReg({
   },
   getValue: async () => {
     // повинна повертати числове значення регістру
-    let trace = 0,
-      ln = entity.ln + `getValue(tT)::`;
-    let res = await entity.devicesManager.getDevice("furnace1").getParams("tT");
-    if (trace) {
-      console.log(ln + `res.tT=`);
-      console.dir(res.tT);
-    }
-    return res.tT.value;
+    return await getRegister("furnace1", "tT");
   },
 }); //logger.addReg(
 
@@ -151,9 +146,7 @@ logger.addReg({
 
   getValue: async () => {
     // повинна повертати числове значення регістру
-    let t = await entity.devicesManager.getDevice("furnace1").getT(); //TRM251
-    // let t = await entity.devicesManager.getDevice("furnace").getT(); //TRP08
-    return t;
+    return await getRegister("furnace1", "T");
   },
 }); //logger.addReg(id: "T1"
 
@@ -173,9 +166,7 @@ logger.addReg({
   },
   getValue: async () => {
     // повинна повертати числове значення регістру
-    let t = await entity.devicesManager.getDevice("furnace2").getT(); //TRM251
-    // let t = await entity.devicesManager.getDevice("furnace").getT(); //TRP08
-    return t;
+    return await getRegister("furnace2", "T");
   },
 }); //logger.addReg(id: "T2"
 
@@ -196,9 +187,7 @@ logger.addReg({
 
   getValue: async () => {
     // повинна повертати числове значення регістру
-    let t = await entity.devicesManager.getDevice("furnace3").getT(); //TRM251
-    // let t = await entity.devicesManager.getDevice("furnace").getT(); //TRP08
-    return t;
+    return await getRegister("furnace3", "T");
   },
 }); //logger.addReg(id: "T3"
 
@@ -210,23 +199,22 @@ entity.processManager.afterAll = async function () {
     console.log(ln + `entity.id=${entity.id}`);
     //console.dir(this, { depth: 1, colors: true });
   }
-  let dev = this.devicesManager.getDevice("furnace1");
-
-  if (!dev) {
-    log("e", ln + `Device furnace not found!`);
-    return;
+  const ids = ["furnace1", "furnace2", "furnace3"];
+  for (const id of ids) {
+    const dev = this.devicesManager.getDevice(id);
+    if (!dev) {
+      log("e", ln + `Device ${id} not found!`);
+      continue;
+    }
+    if (trace) {
+      console.log(ln + `dev=${id}`);
+    }
+    // ---- зупиняємо нагрівання
+    // ---- ця дія дозволяє ввімкнути дзвінок через 1 хв після закінчення програми
+    // ---- якщо цієї дії немає - то кінець програми на терморегуляторі ТРП не призводить
+    // ---- до ввімкнення звукового сигналу
+    await dev.start({ tT: 20, H: 0, Y: 1, o: 2 });
   }
-
-  if (trace) {
-    console.log(ln + `dev=`);
-    console.dir(dev);
-  }
-  // ---- зупиняємо нагрівання
-  // ---- ця дія дозволяє ввімкнути дзвінок через 1 хв після закінчення програми
-  // ---- якщо цієї дії немає - то кінець програми на терморегуляторі ТРП не призводить
-  // ---- до ввімкнення звукового сигналу
-  // await dev.setOutput(0);
-  await dev.start({ tT: 20, H: 0, Y: 1, o: 2 });
   return;
   // ---- запускаємо менеджер процесів
 };

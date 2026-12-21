@@ -56,6 +56,12 @@ describe("Trp08Simulator constructor", () => {
     expect(sim.thermoRegulator.period).toBe(5);
   });
 
+  it("зберігає addr приладу в мережі RS485", () => {
+    const sim = make({ addr: 2 });
+
+    expect(sim.addr).toBe(2);
+  });
+
   it("створює this.thermoRegulator", () => {
     const sim = make();
 
