@@ -21,24 +21,18 @@ function fixed(value, digits) {
 
 describe("ThermoRegulator і модель печі", () => {
   let homeDir;
-  /** @type {import("vitest").MockInstance | undefined} */
-  let setTimeoutSpy;
 
   afterEach(() => {
-    setTimeoutSpy?.mockRestore();
     if (homeDir) fs.rmSync(homeDir, { recursive: true, force: true });
   });
 
   it("програма tT=200, H=20, Y=10, regMode=pid доходить до finished", async () => {
-    // Модель сама ставить setTimeout. У тесті час крокуємо вручну.
-    setTimeoutSpy = vi.spyOn(global, "setTimeout").mockImplementation(() => 0);
     homeDir = fs.mkdtempSync(path.join(os.tmpdir(), "thermo-furnace-"));
 
     const furnace = new Furnace({
       ln: "testFurnace::",
       initialTemperature: 20,
-      heatCapacity: 1000,
-      power: 7000,
+      power: 55000,
       deltaTime: 2,
     });
     const device = new ThermoRegulator({
@@ -46,8 +40,8 @@ describe("ThermoRegulator і модель печі", () => {
       homeDir,
       period: furnace.deltaTime,
         maxT: 700,
-      getPV: async () => furnace.getTSync(),
-      setOut: async (power) => furnace.setPower(power),
+      getPV: async () => furnace.getT(),
+      setOut: async (power) => furnace.setHeatingPower(power),
     });
 
       device.regs.tT = 600;
@@ -56,7 +50,7 @@ describe("ThermoRegulator і модель печі", () => {
     device.regs.regMode = "pid";
     device.regs.o = 2 * 3;
       device.regs.ti = 2;
-    device.pid.processValue = furnace.getTSync();
+    device.pid.processValue = furnace.getT();
     device.start();
     // Без нижньої межі крок нагріву не завершується за температурою.
     device.heatingStep.regs.dT.min = -5;
@@ -87,16 +81,16 @@ describe("ThermoRegulator і модель печі", () => {
         states.add(device.state);
         if (device.state === "finished" || device.state === "error") break;
         await device.setOut(reg.getOutput());
-        furnace.updateTemperature();
+        furnace.calculate();
         guard += 1;
       }
 
       if (device.state === "finished") {
-        device.pid.calculate(furnace.getTSync());
-        await furnace.setPower(0);
+        device.pid.calculate(furnace.getT());
+        furnace.setHeatingPower(0);
         const coolSteps = Math.round((10 * 60) / furnace.deltaTime);
         for (let i = 0; i < coolSteps; i++) {
-          furnace.updateTemperature();
+          furnace.calculate();
           guard += 1;
           await device.calculate();
           rows.push(

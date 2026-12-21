@@ -9,8 +9,7 @@ const ClassPIDregulator = require("../../controllers/PID/ClassPIDregulator.js");
  * @param {Number} props.minT=0 - мінімальна температура печі для PID inputRange
  * @param {Number} props.maxT=500 - максимальна температура печі для PID inputRange
  * @param {Object} props.furnace - модель печі параметри див.: /devices/furnaceModel/ClassFurnaceModel.js
- * @param {Number} props.furnace.heatCapacity = 30±10
- * @param {Number} props.furnace.deadTime = 10±2
+ * @param {Number} props.furnace.power - потужність нагрівачів, Вт
  * @param {Object} props.pid - ПІД-регулятор параметри
  * @param {Number} props.pid.inputRange={min:props.minT,max:props.maxT} - допустимий діапазон температур
  */
@@ -38,12 +37,8 @@ function makeFakeTrp08(driver, props = {}) {
         // випадковим чином змінюємо параметр часу
         // щоб отримати близькі але не однакові характеристики печей
         // Math.floor(Math.random() * (max - min + 1)) + min
-        heatCapacity:
-          2000 *
-          (1 -
-            Math.round((Math.random() * (0.15 + 0.15 + 1) - 1) * 100) / 1000),
         power:
-          7000 *
+          55000 *
           (1 -
             Math.round((Math.random() * (0.15 + 0.15 + 1) - 1) * 100) / 1000),
         ln: driver.id + "::furnace::",
@@ -70,7 +65,8 @@ function makeFakeTrp08(driver, props = {}) {
       let trace = 0,
         ln = driver.id + `.pid.getPV()::`;
       trace ? console.log("i", ln, `Started`) : null;
-      let t = furnace.getTSync();
+      furnace.calculate();
+      let t = furnace.getT();
       trace ? console.log("i", ln, `Returning currentTemperature=${t}`) : null;
       resolve(t);
     });
@@ -78,7 +74,7 @@ function makeFakeTrp08(driver, props = {}) {
 
   // поточна потужність передається в модель печі
   propsPid.setOutput = async (pow) => {
-    await furnace.setPower(pow);
+    furnace.setHeatingPower(pow);
   };
 
   // ------------ створюємо модель PID-регулятора -------------
@@ -125,7 +121,7 @@ function makeFakeTrp08(driver, props = {}) {
 
   // --- робота з температурою -----------
   // поточна температура для приладу береться з моделі печі
-  driver.regs.get("T").get_ = () => furnace.getTSync();
+  driver.regs.get("T").get_ = () => furnace.getT();
 
   // ---- закон регулювання ------
   driver.regs.get("regMode").set_ = (val) => {

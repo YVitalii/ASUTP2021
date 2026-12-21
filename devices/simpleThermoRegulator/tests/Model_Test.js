@@ -1,6 +1,6 @@
 const Furnace = require("../../furnaceModel/ClassFurnaceModel");
 const furnace = new Furnace({
-  power: 7000,
+  power: 55000,
 });
 
 const ClassPid = require("../../../controllers/PID/ClassPIDregulator");

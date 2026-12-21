@@ -15,8 +15,7 @@ class ClassFakeTRP extends ClassGeneral {
    *
    * @param {Object} props
    * @param {Object} props.furnace - параметри моделі печі дивись devices\furnaceModel\ClassFurnaceModel.js
-   * @param {Number} props.furnace.heatCapacity=2000±15% - Дж/°С теплоємність печі
-   * @param {Number} props.furnace.heatCapacity=7000±15% - Вт=Дж/с потужність нагрівачів
+   * @param {Number} props.furnace.power=55000±15% - Вт потужність нагрівачів
    * @param {Number} props.minT - мінімальна температура
    * @param {Number} props.maxT - максимальна температура
    *
@@ -30,14 +29,9 @@ class ClassFakeTRP extends ClassGeneral {
     // Math.floor(Math.random() * (max - min + 1)) + min
     let furnaceProps = {
       id: props.id + "_furnace",
-      heatCapacity: f.heatCapacity
-        ? f.heatCapacity
-        : 2000 *
-          (1 -
-            Math.round((Math.random() * (0.15 + 0.15 + 1) - 1) * 100) / 1000),
       power: f.power
         ? f.power
-        : 7000 *
+        : 55000 *
           (1 -
             Math.round((Math.random() * (0.15 + 0.15 + 1) - 1) * 100) / 1000),
       ln: props.id + "::furnace::",
@@ -59,7 +53,8 @@ class ClassFakeTRP extends ClassGeneral {
           let trace = 0,
             ln = driver.id + `.pid.getPV()::`;
           trace ? console.log("i", ln, `Started`) : null;
-          let t = this.furnace.getTSync();
+          this.furnace.calculate();
+          let t = this.furnace.getT();
           trace
             ? console.log("i", ln, `Returning currentTemperature=${t}`)
             : null;
@@ -68,7 +63,7 @@ class ClassFakeTRP extends ClassGeneral {
       },
       // поточна потужність передається в модель печі
       setOutput: async (pow) => {
-        await this.furnace.setPower(pow);
+        this.furnace.setHeatingPower(pow);
         return pow;
       },
     }; //

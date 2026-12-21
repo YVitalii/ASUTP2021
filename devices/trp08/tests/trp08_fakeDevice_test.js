@@ -11,8 +11,7 @@ let params = {
   minT: 0,
   maxT: 1000,
   furnace: {
-    heatCapacity: 3000,
-    power: 7000,
+    power: 55000,
   },
 };
 
@@ -26,18 +25,13 @@ describe("Create new device ", () => {
       console.dir(dev);
     }
     assert.equal(dev.id, "z1", "should be id='z1'");
-    let hc = 2000;
-    assert.ok(
-      hc * 0.85 <= dev.furnace.heatCapacity &&
-        dev.furnace.heatCapacity <= hc * 1.15,
-      "should be furnace.heatCapacity=2000±15%Дж, but really=" +
-        dev.furnace.heatCapacity
-    );
-    let p = 7000,
+    assert.equal(dev.furnace.heatCapacity, undefined);
+    assert.equal(dev.furnace.heatLossCoefficient, undefined);
+    let p = 55000,
       cP = dev.furnace.power;
     assert.ok(
       p * 0.85 <= cP && cP <= p * 1.15,
-      "should be furnace.power=7000±15%Дж but really=" + dev.furnace.power
+      "should be furnace.power=55000±15%Вт but really=" + dev.furnace.power
     );
     assert.equal(typeof dev.pid, "object", "Should be an Object");
     assert.equal(

@@ -10,16 +10,15 @@ let period = 2; //s
 let furnace = new Furnace({
   initialTemperature: 20,
   ambientTemperature: 20,
-  heatCapacity: 1000,
-  heatLossCoefficient: 0.45,
-  power: 7000,
+  power: 55000,
   deltaTime: period,
 });
 
 let pid = new ClassPIDregulator({
   id: "pid_NH3",
   getPV: function () {
-    return furnace.currentTemperature;
+    furnace.calculate();
+    return furnace.getT();
   },
   setOutput: (p) => furnace.setHeatingPower(p),
   kp: 20,
