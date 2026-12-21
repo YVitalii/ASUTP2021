@@ -109,6 +109,7 @@ class PID extends ClassGeneral {
   stop() {
     log("i", this.ln + "stop()::Stopping PID regulator");
     this.going = 0;
+    this.output = 0;
     return;
   }
 
@@ -153,8 +154,9 @@ class PID extends ClassGeneral {
     return this.setParams(params);
   }
 
-  /** Потужність у діапазоні outputRange, відображена на 0..100 %. */
+  /** Потужність у діапазоні outputRange, відображена на 0..100 %. Поза роботою — 0. */
   getOutput() {
+    if (this.going !== 1) return 0;
     return this.normalizeOutput.get(this.output);
   }
 

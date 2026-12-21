@@ -117,6 +117,19 @@ describe("PID.calculate", () => {
     expect(pid.getOutput()).toBe(0);
   });
 
+  it("після stop одразу видає 0, без наступного розрахунку", () => {
+    const pid = makePid();
+    pid.start(250);
+    pid.calculate(0);
+    expect(pid.getOutput()).toBe(50);
+
+    pid.stop();
+
+    expect(pid.going).toBe(0);
+    expect(pid.output).toBe(0);
+    expect(pid.getOutput()).toBe(0);
+  });
+
   it("відхиляє нечислове значення", () => {
     const pid = makePid();
     expect(() => pid.calculate("hot")).toThrow(/processValue/);

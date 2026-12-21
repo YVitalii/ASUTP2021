@@ -261,6 +261,28 @@ describe("ThermoRegulator", () => {
     expect(device.activeStep).toBe(null);
     expect(device.regs.T).toBeCloseTo(33, 5);
     expect(device.heatingStep.state).toBe("waiting");
+    expect(device.regulator.getOutput()).toBe(0);
+  });
+
+  it("коли програма не виконується, регулятор видає 0", async () => {
+    let t = 20;
+    const device = make({
+      id: "stop-out",
+      period: 60,
+      getPV: async () => t,
+    });
+    device.pid.processValue = 20;
+    device.start();
+    await device.calculate();
+    await device.calculate();
+    expect(device.regulator.getOutput()).toBeGreaterThan(0);
+
+    device.stop();
+    expect(device.state).toBe("waiting");
+    expect(device.regulator.getOutput()).toBe(0);
+
+    await device.calculate();
+    expect(device.regulator.getOutput()).toBe(0);
   });
 
   it("calculate веде нагрів, потім витримку і завершує програму", async () => {
@@ -295,6 +317,7 @@ describe("ThermoRegulator", () => {
     expect(device.state).toBe("finished");
     expect(device.activeStep).toBe(null);
     expect(device.pid.going).toBe(0);
+    expect(device.pid.getOutput()).toBe(0);
 
     t = 10;
     await device.calculate();
