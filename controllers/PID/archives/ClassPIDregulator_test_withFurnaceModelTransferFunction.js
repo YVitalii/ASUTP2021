@@ -1,10 +1,10 @@
-// cd ./controllers/PID
+// cd ./controllers/PID/archives
 // supervisor --watch './,../'  --extensions 'js,pug' --timestamp --no-restart-on exit ClassPIDregulator_test_withFurnaceModelTransferFunction.js
 // 2025-11-17 furnaceModel_TransferF.js потребує доробки тосу поки що цей тест не працює
-const ClassPIDregulator = require("./ClassPIDregulator");
-const log = require("../../tools/log");
-const dummy = require("../../tools/dummy").dummyPromise;
-const Furnace = require("../../devices/furnaceModel/furnaceModel_TransferF");
+const ClassPIDregulator = require("../ClassPIDregulator");
+const log = require("../../../tools/log");
+const dummy = require("../../../tools/dummy").dummyPromise;
+const Furnace = require("../../../devices/furnaceModel/archives/furnaceModel_TransferF");
 let period = 1; //s
 
 let furnace = new Furnace({

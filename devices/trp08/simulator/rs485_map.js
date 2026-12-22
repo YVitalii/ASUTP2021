@@ -57,7 +57,7 @@ function isRunning(sim) {
 }
 
 /**
- * Карта регістрів ТРП-08 за описами devices/trp08/driverOld.js.
+ * Карта регістрів ТРП-08 за описами devices/trp08/driver.js.
  * Адреси й формати: state, T, timer, regMode, tT, H, Y, o, ti, td, u.
  * @param {Object} sim екземпляр Trp08Simulator
  */

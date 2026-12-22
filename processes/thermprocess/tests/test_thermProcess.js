@@ -12,7 +12,7 @@ async function start() {
   if (!config.entities[0]) {
     // створюємо прилади
     let devices = [];
-    devices.push(new ManagerTRP08(iface, 1, { addT: 5 }));
+    devices.push(new ManagerTRP08({ iface, addr: 1, id: "trp08_1", addT: 5 }));
     // створюємо термічний процес
     process = new ThermProcess(devices);
     // завантажуємо програму

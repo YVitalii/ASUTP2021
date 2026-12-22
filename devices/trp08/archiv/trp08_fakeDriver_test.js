@@ -5,8 +5,8 @@ const assert = require("assert");
 const { describe, it } = require("node:test");
 const clone = require("clone");
 const iface = require("../../../conf_iface.js").w2;
-const makeFakeDriverTrp08 = require("../trp08_fakeDriver");
-const realDriver = require("../makeNewDriverFromOld");
+const makeFakeDriverTrp08 = require("./trp08_fakeDriver");
+const realDriver = require("./makeNewDriverFromOld");
 let trace = 1,
   ln = (gLn = `trp08_fakeDriver_test.js::`);
 // if (trace) {
@@ -23,7 +23,7 @@ const driver = makeFakeDriverTrp08(realDriver, { maxT: 500, minT: 0 });
 driver.printRegsDescription();
 
 function getNewDriver(trace = 0) {
-  let newDriver = makeFakeDriverTrp08(require("../makeNewDriverFromOld"), {
+  let newDriver = makeFakeDriverTrp08(require("./makeNewDriverFromOld"), {
     maxT: 500,
   });
   let ln = gLn + `getNewDriver();`;

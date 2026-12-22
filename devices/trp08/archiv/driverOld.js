@@ -64,8 +64,8 @@ INFO: reg={"name":"u","description":"рег ПІД. Зміщення","units":""
 // ----- стандартні позначення, щоб міняти в одному місці  -------
 let degC = "\u00b0C"; // °C - позначення градуса
 
-const { dummyPromise } = require("../../tools/dummy.js");
-const log = require("../../tools/log.js");
+const { dummyPromise } = require("../../../tools/dummy.js");
+const log = require("../../../tools/log.js");
 //log.setName("TRP08.js");
 const ln = "driver.js::";
 const timeout = 2000; //таймаут запроса
@@ -1026,7 +1026,7 @@ module.exports.regs = regs;
 module.exports.id = "trp08driver";
 
 if (!module.parent) {
-  //const iface = require("../../rs485/RS485_v200.js");
+  //const iface = require("../../../rs485/RS485_v200.js");
   /*
       console.log("----------------------- \n Device's drivers = ");
       console.log("_get:");

@@ -7,7 +7,9 @@ const Manager = require("../manager.js");
 let ln = "testCreateTrp.js::";
 let id = 1;
 
-let device1 = new Manager(iface, 1, {
+let device1 = new Manager({
+  iface,
+  addr: 1,
   id: "trp08_1",
   addT: 5,
   emulator: {

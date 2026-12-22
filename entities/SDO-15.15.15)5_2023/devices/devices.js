@@ -7,7 +7,7 @@ const log = require("../../../tools/log.js");
 
 const devices = [];
 
-devices.TRP = new TRP08(iface, 1);
+devices.TRP = new TRP08({ iface: iface.w2, addr: 1, id: "TRP" });
 
 module.exports = devices;
 

@@ -4,7 +4,7 @@
 const assert = require("assert");
 const { describe, it } = require("node:test");
 const { equal, match, deepStrictEqual } = require("node:assert");
-const ClassFakeTRP = require("../trp08_fakeDevice.js");
+const ClassFakeTRP = require("./trp08_fakeDevice.js");
 
 let params = {
   id: "zone1",
