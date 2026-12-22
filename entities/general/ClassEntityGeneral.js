@@ -4,7 +4,7 @@ const ClassDevicesManager = require("../../devices/devicesManager/ClassDevicesMa
 const ClassLoggerManager = require("../../controllers/loggerManager/ClassLoggerManager.js");
 const ClassProcessManager = require("../../processes/processManager/ClassProcessManager.js");
 
-const test = require("../../config.js").test;
+const test = require("../../config.js").emulateDevices;
 
 class ClassEntityGeneral {
   constructor(props) {
@@ -13,7 +13,7 @@ class ClassEntityGeneral {
       this.id = props.id;
     } else {
       throw new Error(
-        "Field 'id' must be defined! \n ===> id = {String}. Using like: local folder name + entity.baseUrl"
+        "Field 'id' must be defined! \n ===> id = {String}. Using like: local folder name + entity.baseUrl",
       );
     }
     // заголовок для логування
@@ -49,7 +49,7 @@ class ClassEntityGeneral {
       ln: this.id + "::loggerManager()::",
       baseUrl: this.homeUrl,
       baseDir: this.homeDir,
-      period: test ? 2 * 1000 : 10 * 1000,
+      period: test ? 1 * 1000 : 10 * 1000,
       regs: [],
     });
 

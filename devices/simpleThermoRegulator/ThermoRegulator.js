@@ -51,11 +51,13 @@ class ThermoRegulator extends ClassGeneral {
 
     this.pid = new PID({
       id: "pid",
+      ln: this.id + "_PID::",
       inputRange: { min: -10, max: this.maxT * 1.01 },
     });
 
     this.poz = new POS({
       id: "poz",
+      ln: this.id + "_POS::",
     });
 
     this.regulator = this.pid;
@@ -95,6 +97,7 @@ class ThermoRegulator extends ClassGeneral {
     this.regulator.start();
     if (this.state != "waiting") this.stop();
     this.state = "heating";
+    this.regulator.processValue = this.regs.T;
     this.activeStep = this.heatingStep;
     this.activeStep.start(this.regs);
   }

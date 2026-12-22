@@ -61,6 +61,8 @@ function makeTrp08(addr, id, addT) {
     emulator: {
       homeDir: props.homeDir,
       furnace: null,
+      period: 30,
+      maxT: entity.maxT,
     },
   });
 }
@@ -74,6 +76,7 @@ entity.devicesManager.addDevice(furnace2.id, furnace2);
 // --------- верхня зона -------------------
 let furnace3 = makeTrp08(3, "furnace3", 6);
 entity.devicesManager.addDevice(furnace3.id, furnace3);
+entity.devices = entity.devicesManager;
 
 async function getRegister(id, reg) {
   const dev = entity.devicesManager.getDevice(id);
@@ -146,6 +149,7 @@ logger.addReg({
 
   getValue: async () => {
     // повинна повертати числове значення регістру
+    // в емуляції T1 робить крок furnace1; tT_current лише читає уставку після зон
     return await getRegister("furnace1", "T");
   },
 }); //logger.addReg(id: "T1"
@@ -190,6 +194,30 @@ logger.addReg({
     return await getRegister("furnace3", "T");
   },
 }); //logger.addReg(id: "T3"
+
+// Поточна уставка рампи є лише в емуляторі. У реальному ТРП-08 регістра tT_current немає.
+// Стоїть після T1–T3: крок furnace1 уже зробив T1, тут лише читання уставки.
+if (emulateDevices) {
+  logger.addReg({
+    id: "tT_current",
+    units,
+    header: {
+      ua: `tT пот.`,
+      en: `tT current`,
+      ru: `tT тек.`,
+    },
+    comment: {
+      ua: `Поточна уставка нагріву`,
+      en: `Current heating setpoint`,
+      ru: `Текущая уставка нагрева`,
+    },
+    getValue: async () => {
+      const dev = entity.devices.getDevice("furnace1");
+      const setPoint = Number(dev.setPoint);
+      return Number.isFinite(setPoint) ? Math.round(setPoint * 10) / 10 : setPoint;
+    },
+  });
+}
 
 entity.processManager.afterAll = async function () {
   // функція, що викликається після завершення всієї програми

@@ -101,6 +101,40 @@ describe("Furnace", () => {
       ok(tEnd <= mid + 5, `T_end=${tEnd.toFixed(1)} vs mid=${mid.toFixed(1)}`);
     });
 
+    it("за той самий модельний час охолодження майже не залежить від period", () => {
+      function coolDrop(period) {
+        const f = createFurnace({
+          period,
+          heatersPow: 55,
+          furnaceMaxT: 400,
+        });
+        f.heat(100);
+        let t = AMBIENT;
+        for (let i = 0; i < 400 && t < 250; i++) t = f.getT();
+        ok(t >= 250, `не вдалося нагріти до 250, T=${t}`);
+
+        f.heat(0);
+        let prev = t;
+        for (let i = 0; i < 40; i++) {
+          t = f.getT();
+          if (t < prev) break;
+          prev = t;
+        }
+        const t0 = t;
+        const steps = 60 / period;
+        for (let i = 0; i < steps; i++) t = f.getT();
+        return t0 - t;
+      }
+
+      const drop5 = coolDrop(5);
+      const drop30 = coolDrop(30);
+      ok(drop5 > 2, `за 60 с модель має охолонути більше ніж на 2°C, drop=${drop5}`);
+      ok(
+        Math.abs(drop5 - drop30) < 3,
+        `охолодження за 60 с має бути близьким: period=5 → ${drop5.toFixed(2)}, period=30 → ${drop30.toFixed(2)}`,
+      );
+    });
+
     it("менший period дає менший крок часу, але той самий API", () => {
       const f = createFurnace({ period: 1, heatersPow: 85 });
       f.heat(100);

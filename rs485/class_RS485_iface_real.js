@@ -77,6 +77,8 @@ class IfaceRS485 extends ClassGeneral {
     this.timeoutBetweenCalls = props.timeoutBetweenCalls
       ? props.timeoutBetweenCalls
       : 300;
+    // мс, пауза перед наступною перевіркою черги, коли вона порожня
+    this.waitTime = emulateDevices ? 100 : 1000;
 
     // черга запитів
     this.queue = [];
@@ -321,11 +323,11 @@ class IfaceRS485 extends ClassGeneral {
         this.openPort();
       }
     }
-    // -- якщо черга пуста або э активна задача - плануємо перевірку через 1 с
+    // -- якщо черга пуста або э активна задача - плануємо перевірку через waitTime
     if (!this.isOpened || this.queue.length < 1 || this.task.timer != 0) {
       setTimeout(() => {
         this.iterate();
-      }, 1000);
+      }, this.waitTime);
       trace ? console.log("Queue is empty. Wait new task 1s. ") : null;
       return;
     }

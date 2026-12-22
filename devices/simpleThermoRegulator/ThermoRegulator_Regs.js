@@ -91,10 +91,14 @@ function buildRegs(host) {
     T: {
       enumerable: true,
       get() {
-        return host.regulator.processValue;
+        return host._T !== undefined
+          ? host._T
+          : host.regulator.processValue;
       },
       set(value) {
-        host.regulator.processValue = num(value, "T");
+        host._T = num(value, "T");
+        if (host.state == "heating" || host.state == "holding")
+          host.regulator.processValue = host._T;
       },
     },
     maxT: {

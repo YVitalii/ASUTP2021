@@ -16,7 +16,7 @@ class ClassManager extends ClassDevManagerGeneral {
    * @param {Object} [props.emulator] - налаштування емулятора
    * @param {String} [props.emulator.homeDir]
    * @param {Number} [props.emulator.period]
-   * @param {Object|null} [props.emulator.furnace]
+   * @param {Object|null} [props.emulator.furnace] - null або налаштування конструктора моделі печі
    * @param {Number} [props.emulator.maxT]
    */
   constructor(props = {}) {
@@ -181,6 +181,27 @@ class ClassManager extends ClassDevManagerGeneral {
   async calculate() {
     if (!this.emulator || typeof this.emulator.calculate != "function") return;
     await this.emulator.calculate();
+  }
+
+  /**
+   * Поточна уставка емулятора, °C.
+   * У реальному ТРП-08 такого регістра немає: tT лишається кінцевою ціллю.
+   */
+  get setPoint() {
+    const regulator = this.emulator && this.emulator.thermoRegulator;
+    if (!regulator) return null;
+    const step = regulator.activeStep;
+    if (step && Number.isFinite(Number(step.setPoint))) {
+      return Number(step.setPoint);
+    }
+    const ctrl = regulator.regulator;
+    if (ctrl && Number.isFinite(Number(ctrl.realSetPoint))) {
+      return Number(ctrl.realSetPoint);
+    }
+    if (ctrl && Number.isFinite(Number(ctrl.setPoint))) {
+      return Number(ctrl.setPoint);
+    }
+    return Number(regulator.regs.tT);
   }
 
   parseRegs(regs = {}) {

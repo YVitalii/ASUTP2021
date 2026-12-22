@@ -12,22 +12,39 @@ class Trp08Simulator {
    * @param {String} props.homeDir - тека файлу налаштувань регулятора
    * @param {Number} props.addr - адреса приладу в мережі RS485
    * @param {Object|null} [props.furnaceModel=null] - модель печі; null → defaultFurnace()
-   * @param {Number} [props.maxT=450] - межа перегріву, °C
+   * @param {Number} [props.maxT=450] - межа перегріву, °C; регулятор → модель печі
    * @param {Number} [props.period=2] - період розрахунку, с
    */
   constructor(props = {}) {
     this.addr = props.addr;
-    this.furnaceModel =
-      props.furnaceModel == null ? defaultFurnace() : props.furnaceModel;
+    const furnacePeriod =
+      props.furnaceModel &&
+      typeof props.furnaceModel.period == "number" &&
+      Number.isFinite(props.furnaceModel.period)
+        ? props.furnaceModel.period
+        : undefined;
+    this.period =
+      typeof props.period == "number" && Number.isFinite(props.period)
+        ? props.period
+        : furnacePeriod != undefined
+          ? furnacePeriod
+          : 2;
     this.maxT =
       typeof props.maxT == "number" && Number.isFinite(props.maxT)
         ? props.maxT
         : 450;
-    this.period =
-      typeof props.period == "number" && Number.isFinite(props.period)
-        ? props.period
-        : 2;
-
+    this.furnaceModel =
+      props.furnaceModel == null
+        ? defaultFurnace({ period: this.period, maxT: this.maxT })
+        : props.furnaceModel;
+    if (this.furnaceModel.period != this.period) {
+      if (typeof this.furnaceModel.setPeriod == "function") {
+        this.furnaceModel.setPeriod(this.period);
+      } else {
+        this.furnaceModel.period = this.period;
+        if (this.furnaceModel.model) this.furnaceModel.model.period = this.period;
+      }
+    }
     this.thermoRegulator = new ThermoRegulator({
       id: props.id,
       homeDir: props.homeDir,
@@ -36,6 +53,11 @@ class Trp08Simulator {
       getPV: async () => this.furnaceModel.getT(),
       setOut: async (power) => this.furnaceModel.setHeatingPower(power),
     });
+    if (typeof this.furnaceModel.setMaxT == "function") {
+      this.furnaceModel.setMaxT(this.thermoRegulator.maxT);
+    } else {
+      this.furnaceModel.maxT = this.thermoRegulator.maxT;
+    }
     this.u = 0;
     this.rs485_map = createRs485Map(this);
   }
@@ -72,7 +94,13 @@ class Trp08Simulator {
    */
   async calculate() {
     this.furnaceModel.calculate();
-    await this.thermoRegulator.calculate();
+    try {
+      await this.thermoRegulator.calculate();
+    } catch (err) {
+      this.thermoRegulator.stop("error");
+      await this.thermoRegulator.setOut(0);
+      throw err;
+    }
     await this.thermoRegulator.setOut(this.thermoRegulator.regulator.getOutput());
   }
 }

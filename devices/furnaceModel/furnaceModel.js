@@ -116,7 +116,6 @@ class Furnace {
     p = p / 100; // → 0…1
 
     if (this.#heaters.currPow != p) {
-      log("w", "Power of heaters:", (100 * p).toFixed(0) + "%");
       this.#heaters.currPow = p;
     }
   }
@@ -140,9 +139,8 @@ class Furnace {
     let logN = logName + "furnaceHeat():";
     let trace = 0;
     let c = this.#furnace.c(this.#furnace.t);
-    // lossing(T) дає кВт (= кДж/с); за крок period втрати ≈ lossing × period,
-    // але історично в моделі lossing порівнюється з q напряму як енергія кроку
-    let powerLoss = this.#furnace.lossing(this.#furnace.t);
+    // lossing(T) дає кВт (= кДж/с); енергія втрат за крок = lossing × period
+    let powerLoss = this.#furnace.lossing(this.#furnace.t) * this.period;
     let dT = (q - powerLoss) / (this.#furnace.weight * c);
     this.#furnace.t += dT;
     trace

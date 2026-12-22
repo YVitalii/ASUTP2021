@@ -75,10 +75,10 @@ class PID extends ClassGeneral {
     // this.normalizeInput.get(params.kiError ? params.kiError : 0);
     this.kiError =
       params.kiError || params.kiError === 0 ? params.kiError : null;
-    if (trace) {
-      console.log(ln + `this=`);
-      console.dir(this);
-    }
+    // if (trace) {
+    //   console.log(ln + `this=`);
+    //   console.dir(this);
+    // }
   } // constructor
 
   start(setPoint = undefined) {
@@ -96,18 +96,18 @@ class PID extends ClassGeneral {
       // якщо kp=0 то потрібно працювати тільки
       // з інтегральною складовою - встановлюємо 100% - щоб працювала в усьому діапазоні
       this.kiError = this._kp == 0 ? 100 : (100 / this.kp) * 0.8;
-    log(
-      "i",
-      this.ln +
-        "start()::" +
-        `kp=${this.kp}, ki=${this.ki}, kd=${this.kd}, realSetPoint = ${
-          setPoint ? setPoint : this.realSetPoint
-        }; normalizedSetPoint=${this.setPoint}%; kiError=${this.kiError}`,
-    );
+    // log(
+    //   "i",
+    //   this.ln +
+    //     "start()::" +
+    //     `kp=${this.kp}, ki=${this.ki}, kd=${this.kd}, realSetPoint = ${
+    //       setPoint ? setPoint : this.realSetPoint
+    //     }; normalizedSetPoint=${this.setPoint}%; kiError=${this.kiError}`,
+    // );
   }
 
   stop() {
-    log("i", this.ln + "stop()::Stopping PID regulator");
+    // log("i", this.ln + "stop()::Stopping PID regulator");
     this.going = 0;
     this.output = 0;
     return;
@@ -135,8 +135,8 @@ class PID extends ClassGeneral {
       else this[key] = params[key];
       applied[key] = params[key];
     }
-    if (Object.keys(applied).length)
-      log("i", this.ln + "setParams()::", applied);
+    // if (Object.keys(applied).length)
+    //   log("i", this.ln + "setParams()::", applied);
     return this;
   }
 
@@ -214,16 +214,16 @@ class PID extends ClassGeneral {
     this.output = inRange(this.output, this.outputRange);
     // збереження попередньої помилки
     this.errorPrev = this.error;
-    trace
-      ? log(
-          "",
-          ln,
-          msg,
-          ` errorSum=${this.errorSum.toFixed(2)}; output=${this.output.toFixed(
-            2,
-          )} = ${qp.toFixed(2)}p + ${qi.toFixed(2)}i + ${qd.toFixed(2)}d`,
-        )
-      : null;
+    // trace
+    //   ? log(
+    //       "",
+    //       ln,
+    //       msg,
+    //       ` errorSum=${this.errorSum.toFixed(2)}; output=${this.output.toFixed(
+    //         2,
+    //       )} = ${qp.toFixed(2)}p + ${qi.toFixed(2)}i + ${qd.toFixed(2)}d`,
+    //     )
+    //   : null;
 
     return this.getOutput();
   }
@@ -234,7 +234,7 @@ class PID extends ClassGeneral {
 
   set kp(value) {
     this._kp = inRange(value);
-    console.log(this.ln + `set kp(${value})::this._kp=${this._kp}`);
+    // console.log(this.ln + `set kp(${value})::this._kp=${this._kp}`);
   }
 
   get ki() {
@@ -242,7 +242,7 @@ class PID extends ClassGeneral {
   }
   set ki(value) {
     this._ki = inRange(value);
-    console.log(this.ln + `set ki(${value})::this._ki=${this._ki}`);
+    // console.log(this.ln + `set ki(${value})::this._ki=${this._ki}`);
   }
 
   get kd() {
@@ -250,7 +250,7 @@ class PID extends ClassGeneral {
   }
   set kd(value) {
     this._kd = inRange(value);
-    console.log(this.ln + `set kd(${value})::this._kd=${this._kd}`);
+    // console.log(this.ln + `set kd(${value})::this._kd=${this._kd}`);
   }
 
   /** Одиниці процесу → 0..100 %. */
@@ -270,10 +270,10 @@ class PID extends ClassGeneral {
 
   set processValue(value) {
     this._processValue = this.normalize(value);
-    console.log(
-      this.ln +
-        `set processValue(${value})::processValue=${this.processValue}; this._processValue=${this._processValue}%`,
-    );
+    // console.log(
+    //   this.ln +
+    //     `set processValue(${value})::processValue=${this.processValue}; this._processValue=${this._processValue}%`,
+    // );
   }
 
   get setPoint() {
@@ -283,10 +283,10 @@ class PID extends ClassGeneral {
   set setPoint(value) {
     this._setPoint = inRange(this.normalizeInput.get(value), this.inputRange);
     this.realSetPoint = value;
-    console.log(
-      this.ln +
-        `set setPoint(${value})::realSetPoint=${value}; this._setPoint=${this._setPoint}%`,
-    );
+    // console.log(
+    //   this.ln +
+    //     `set setPoint(${value})::realSetPoint=${value}; this._setPoint=${this._setPoint}%`,
+    // );
   }
 
   /**

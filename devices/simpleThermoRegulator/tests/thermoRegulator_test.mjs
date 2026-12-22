@@ -55,6 +55,8 @@ describe("ThermoRegulator", () => {
     });
     expect(device.maxT).toBe(450);
     expect(device.regs.maxT).toBe(450);
+    expect(device.pid.ln).toBe("tr_PID::");
+    expect(device.poz.ln).toBe("tr_POS::");
     expect(device.pid.inputRange).toEqual({ min: -10, max: 450 * 1.01 });
     expect(device.period).toBe(null);
     expect(device.state).toBe("waiting");
@@ -146,9 +148,22 @@ describe("ThermoRegulator", () => {
 
   it("T записує температуру, timer читається з кроку", () => {
     const device = make();
+    const processValueBefore = device.pid.processValue;
     device.regs.T = 25;
     expect(device.regs.T).toBeCloseTo(25, 5);
+    expect(device.pid.processValue).toBeCloseTo(processValueBefore, 5);
+
+    device.start();
     expect(device.pid.processValue).toBeCloseTo(25, 5);
+
+    device.regs.T = 30;
+    expect(device.regs.T).toBeCloseTo(30, 5);
+    expect(device.pid.processValue).toBeCloseTo(30, 5);
+
+    device.stop();
+    device.regs.T = 40;
+    expect(device.regs.T).toBeCloseTo(40, 5);
+    expect(device.pid.processValue).toBeCloseTo(30, 5);
 
     expect(device.regs.timer).toBe(0);
     device.regs.timer = 5;

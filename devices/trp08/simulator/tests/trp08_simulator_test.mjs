@@ -45,15 +45,28 @@ describe("Trp08Simulator constructor", () => {
     expect(sim.period).toBe(2);
     expect(sim.thermoRegulator.maxT).toBe(450);
     expect(sim.thermoRegulator.period).toBe(2);
+    expect(sim.furnaceModel.period).toBe(2);
   });
 
-  it("передає задані maxT і period у регулятор", () => {
+  it("передає заданий period у регулятор і модель печі", () => {
     const sim = make({ maxT: 700, period: 5 });
 
     expect(sim.maxT).toBe(700);
     expect(sim.period).toBe(5);
     expect(sim.thermoRegulator.maxT).toBe(700);
     expect(sim.thermoRegulator.period).toBe(5);
+    expect(sim.furnaceModel.period).toBe(5);
+    expect(sim.furnaceModel.model.period).toBe(5);
+    expect(sim.furnaceModel.maxT).toBe(700);
+  });
+
+  it("без props.period бере period із заданої моделі печі", () => {
+    const furnaceModel = new Furnace({ power: 55000, period: 4 });
+    const sim = make({ furnaceModel });
+
+    expect(sim.period).toBe(4);
+    expect(sim.thermoRegulator.period).toBe(4);
+    expect(sim.furnaceModel.period).toBe(4);
   });
 
   it("зберігає addr приладу в мережі RS485", () => {
@@ -141,6 +154,29 @@ describe("Trp08Simulator calculate", () => {
     await sim.calculate();
 
     expect(sim.thermoRegulator.state).toBe("waiting");
+    expect(sim.thermoRegulator.regulator.getOutput()).toBe(0);
+    expect(furnaceModel.heatingPower).toBe(0);
+  });
+
+  it("при Over heating зупиняє регулятор і скидає потужність печі", async () => {
+    const furnaceModel = new Furnace({ power: 55000, deltaTime: 2 });
+    const sim = make({ furnaceModel, maxT: 700 });
+    sim.thermoRegulator.regs.T = furnaceModel.getT();
+    sim.thermoRegulator.regs.tT = 600;
+    sim.thermoRegulator.regs.H = 20;
+    sim.thermoRegulator.regs.Y = 10;
+    sim.thermoRegulator.regs.regMode = "pid";
+    sim.thermoRegulator.regs.o = 6;
+    sim.thermoRegulator.regs.ti = 2;
+    sim.thermoRegulator.start();
+
+    for (let i = 0; i < 8; i++) await sim.calculate();
+    expect(furnaceModel.heatingPower).toBeGreaterThan(0);
+
+    sim.thermoRegulator.regs.maxT = furnaceModel.getT();
+    await expect(sim.calculate()).rejects.toThrow("Over heating");
+
+    expect(sim.thermoRegulator.state).toBe("error");
     expect(sim.thermoRegulator.regulator.getOutput()).toBe(0);
     expect(furnaceModel.heatingPower).toBe(0);
   });

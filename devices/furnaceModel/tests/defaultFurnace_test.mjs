@@ -29,4 +29,17 @@ describe("defaultFurnace", () => {
     const high = defaultFurnace();
     expect(high.power).toBeCloseTo(63250, 5);
   });
+
+  it("ставить period моделі печі", () => {
+    const furnace = defaultFurnace({ period: 5 });
+
+    expect(furnace.period).toBe(5);
+    expect(furnace.model.period).toBe(5);
+  });
+
+  it("ставить maxT моделі печі", () => {
+    const furnace = defaultFurnace({ maxT: 1000 });
+
+    expect(furnace.maxT).toBe(1000);
+  });
 });
