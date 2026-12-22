@@ -4,7 +4,7 @@ import App from "./app.vue"; // Імпортуємо наш кореневий �
 const containerClass = "MB110A8";
 const containers = document.querySelectorAll(`.${containerClass}`); // Знаходимо всі елементи з класом "MB110A8"
 if (containers.length === 0) {
-  console.error(`Контейнери з класом "${containerClass}" не знайдено.`);
+  console.error(`Контейнери з класом "${CheckboxStrike}" не знайдено.`);
 }
 
 containers.forEach((container) => {

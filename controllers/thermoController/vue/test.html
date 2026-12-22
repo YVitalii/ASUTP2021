@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/bootstrap/bootstrap.min.css" />
+    <script src="/bootstrap/bootstrap.bundle.min.js"></script>
+    <style>
+      /* 1. Налаштування Body та Кореневого Контейнера */
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        /* Займає всю доступну висоту екрану */
+        height: 100%;
+        font-family: Arial, sans-serif;
+      }
+
+      /* Контейнер, що займає весь простір і має внутрішні відступи (10px) */
+      .page-wrapper {
+        height: 100vh; /* Висота всього видимого екрану */
+        padding: 10px; /* Відступи від країв екрану по 10px */
+        box-sizing: border-box; /* Важливо: включає padding у загальну висоту */
+        display: flex;
+        flex-direction: column; /* Вертикальне розташування: Header, потім PageBody */
+        gap: 10px; /* Додає простір між Header та PageBody */
+      }
+
+      /* 2. Header */
+      header {
+        /* Ширина 100% від батька (.page-wrapper) - вже забезпечено flexbox-ом */
+        width: 100%;
+        /* Висота фіксована для прикладу */
+        min-height: 50px;
+        background-color: #3498db;
+        color: white;
+        padding: 10px;
+        box-sizing: border-box;
+
+        /* margin-bottom 10px вже забезпечено властивістю gap у .page-wrapper */
+      }
+
+      /* 3. Page Body - займає решту простору */
+      .page-body {
+        /* Займає решту доступного вертикального простору */
+        flex-grow: 1;
+        background-color: white;
+        display: flex; /* Для горизонтального розташування панелей */
+      }
+
+      /* 3.1. Ліва бокова панель */
+      .left-sidebar {
+        width: 20%; /* 25% ширини від .page-body */
+        height: 100%; /* 100% висоти від .page-body */
+        background-color: #2c3e50;
+        color: #ecf0f1;
+        padding: 15px;
+        box-sizing: border-box;
+        overflow-y: auto;
+      }
+
+      /* 3.2. Права частина Content */
+      .main-content {
+        /* Автоматично займає решту 75% ширини */
+        flex-grow: 1;
+        padding: 20px;
+        box-sizing: border-box;
+        overflow-y: auto;
+      }
+
+      .col {
+        border: 1px, solid, #eedceb;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-wrapper">
+      <header>
+        <h1>ThermoTask testing</h1>
+      </header>
+
+      <div class="page-body">
+        <aside class="left-sidebar">
+          <!-- ----------- NavigationPanel.vue -------------- -->
+          <div class="row">
+            <div class="col h6">Navigation panel: [Program] - [Archiv]</div>
+          </div>
+          <!-- ----------- ProcessManager.vue -------------- -->
+
+          <!-- ----------- ProcessProgramManagerTitle.vue -------------- -->
+          <div class="row">
+            <div class="col">
+              <div class="h5">cPrg01</div>
+              <p>Program description</p>
+            </div>
+          </div>
+          <!-- ----------- ProcessProgramManagerControlPanel.vue -------------- -->
+          <div class="row">
+            <div class="col-3">
+              <button class="btn btn-primary">Start</button>
+            </div>
+
+            <div class="col">
+              <div class="input-group flex-nowrap">
+                <div class="input-group-prepend">
+                  <span class="input-group-text" id="addon-wrapping"
+                    >Крок №</span
+                  >
+                </div>
+                <input
+                  type="number"
+                  min="1"
+                  max="5"
+                  class="form-control"
+                  value="1"
+                  aria-label="Крок"
+                  aria-describedby="addon-wrapping"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col">
+              <!-- ----------- ProcessProgramManagerProgram.vue -------------- -->
+
+              <!-- ----------- ProcessProgramStepGeneral.vue -------------- -->
+              <div class="row">
+                <!-- ----------- ProcessProgramStepCustom.vue -------------- -->
+                <div class="col-2">
+                  <div
+                    style="
+                      height: 100%;
+                      width: 100%;
+                      border: 1px, solid, white;
+                      align-items: center;
+                      vertical-align: center;
+                    "
+                  >
+                    Icon
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="row">
+                    <div class="col">Step title</div>
+                  </div>
+                  <div class="row">
+                    <div class="col">step1</div>
+                    <div class="col">step2</div>
+                    <div class="col">step3</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- row -->
+          </div>
+        </aside>
+
+        <main class="main-content">
+          <h2>Основний Вміст</h2>
+          <p>
+            Тут розташовується весь контент сторінки. Бічна панель має фіксовану
+            ширину 25% від загальної ширини робочої зони.
+          </p>
+          <p>
+            Горизонтальний розподіл простору між лівою та правою частинами
+            керується Flexbox.
+          </p>
+        </main>
+      </div>
+    </div>
+    <script src="/bootstrap/bootstrap.min.js"></script>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

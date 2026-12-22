@@ -8,7 +8,7 @@ const ClassGeneral = require("../../ClassGeneral");
 const ClassDriverRegisterGeneral = require("./ClassDriverRegisterGeneral");
 
 module.exports = class ClassDriverGeneral extends ClassGeneral {
-  constructor(props) {
+  constructor(props = {}) {
     super(props);
 
     // ---- timeout ----------
@@ -141,7 +141,7 @@ module.exports = class ClassDriverGeneral extends ClassGeneral {
   } //getReg(iface, addr, regName, cb)
 
   /** Промісифікована функція getReg() - див. її опис
-   * @prop {Object} props - об'єкт з даними, що потрібні асинхронній функції props={iface,devAddr,regName}
+   * @prop {Object} props - дані, що потр. асинхр ф.  props={iface,devAddr,regName}
    * @returns {Ppomise} [{regName,value,note,detail:{duration,request,response,afterSet}},...] array of objects
    */
   getRegPromise(props = undefined) {
@@ -153,10 +153,10 @@ module.exports = class ClassDriverGeneral extends ClassGeneral {
     return new Promise(function (resolve, reject) {
       let trace = 0,
         ln = environ.ln + `getRegPromise`;
-      // if (trace) {
-      //   log("i", ln, `::environ=`);
-      //   console.dir(environ);
-      // }
+      if (trace) {
+        log("i", ln, `::Started with props=`);
+        console.dir(props);
+      }
       if (!props) {
         reject(new Error(ln + "props must be defined!"));
       }
@@ -178,6 +178,7 @@ module.exports = class ClassDriverGeneral extends ClassGeneral {
           console.log(ln, "data=");
           console.dir(data);
         }
+        data.timestamp = new Date();
         resolve(data);
         return;
       });
@@ -193,7 +194,7 @@ module.exports = class ClassDriverGeneral extends ClassGeneral {
    * @returns cb {callback} (err,data), де data = {regName,value,note,detail:{duration,request,response,afterSet}}
    */
   setReg(iface, addr, regName, value, cb) {
-    let trace = 0,
+    let trace = 1,
       ln = this.ln + `setReg(${iface.id},${addr},${regName}):`;
     let reg = this.testRequest({ iface, regName });
     // запит
@@ -240,6 +241,12 @@ module.exports = class ClassDriverGeneral extends ClassGeneral {
    * @returns {Ppomise}  {regName,value,note,detail:{duration,request,response,afterSet}}
    */
   setRegPromise(props) {
+    let trace = 0,
+      ln = `setRegPromise${props}::`;
+    // if (trace) {
+    //   console.log(ln + `this=`);
+    //   console.dir(this);
+    // }
     let environ = this;
     return new Promise(function (resolve, reject) {
       let trace = 0,
@@ -247,8 +254,10 @@ module.exports = class ClassDriverGeneral extends ClassGeneral {
       if (!props) {
         reject(new Error(ln + "props must be defined!"));
       }
-      ln += `(iface=${props.iface.id};devAddr=${props.devAddr};regName=${props.regName})::`;
+      ln += `(iface=${props.iface.id};devAddr=${props.devAddr};regName=${props.regName},value=${props.value})::`;
       trace ? log("i", ln, `Started`) : null;
+      // console.dir(environ, { depth: 1 });
+      // console.log(environ.setReg.toString());
       environ.setReg(
         props.iface,
         props.devAddr,

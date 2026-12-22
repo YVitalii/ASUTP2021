@@ -20,7 +20,27 @@ const addInfoToReq = require("../../addInfoToReq.js");
 // var tasksManager = require("../testCreateTaskManager");
 const users = require("../../db/users"); // користувачі
 const entity = require("../testEntity/entity.js");
+const config = require("../../config.js");
+const { decorateDate } = require("../../controllers/timeManager/decorateDate.js");
 const iface = require("../../conf_iface.js");
+
+// Модельний час емулятора: крок печі 30 с, Date.now() рахує мілісекунди.
+if (config.emulateDevices && typeof entity.period != "number") {
+  entity.period = 30 * 1000;
+}
+decorateDate({ config, entity });
+if (typeof Date.calculate == "function") {
+  const logger = entity.loggerManager;
+  const writeLine = logger.writeLine.bind(logger);
+  let firstLine = true;
+  logger.writeLine = async function () {
+    if (!firstLine) {
+      Date.calculate();
+    }
+    firstLine = false;
+    return writeLine();
+  };
+}
 const tasksManagerRouter = require("../../controllers/tasksController/routes/index.js");
 const processManagerRouter = require("../../processes/processManager/routes/index.js");
 const devicesManagerRouter = require("../../devices/devicesManager/routes/devicesRouter.js");

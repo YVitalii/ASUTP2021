@@ -1,9 +1,9 @@
-let comName = "";
 let platform = process.platform;
 let ifaces = {};
 const log = require("./tools/log.js");
 let trace = 0,
   ln = __filename + "::";
+const { emulateDevices } = require("./config.js");
 
 // -------------- get my IP address ------------------
 const os = require("os");
@@ -46,70 +46,34 @@ function getPublicIpAddress() {
 ifaces.ipAddr = getPublicIpAddress();
 console.log(`Поточна публічна IP-адреса сервера: ${ifaces.ipAddr}`);
 
-// Для локального тестування виведемо також усі мережеві інтерфейси:
-// console.log("\nУсі мережеві інтерфейси:");
-// console.log(os.networkInterfaces());
-// log("i", "------------------------------------------");
-// trace = 0;
-// {
-//   /// ----------- server ip-address ----------------
-//   const networkInterfaces = require("os").networkInterfaces;
-//   let ln = "Get my IP::";
-//   let interfaces = networkInterfaces();
-//   if (trace) {
-//     log("i", ln, `interfaces=`);
-//     console.dir(interfaces);
-//   }
-//   for (const key in interfaces) {
-//     if (Object.hasOwnProperty.call(interfaces, key)) {
-//       if (key != "Ethernet" && key != "eth0") {
-//         trace ? log("i", ln, `Skip: key=`, key) : null;
-//         continue;
-//       }
-//       const interface = interfaces[key];
-//       for (let i = 0; i < interface.length; i++) {
-//         const element = interface[i];
-//         if (!element.internal) {
-//           let ip = element.address;
-//           trace ? log("i", ln, `family= ${element.family}; ip=${ip}`) : null;
-//           if (element.family == "IPv4") {
-//             log(
-//               "w",
-//               ln,
-//               `------------------- Server ip= ` +
-//                 ip +
-//                 "---------------------------------"
-//             );
-//             ifaces.ipAddr = ip;
-//             // break;
-//           }
-//         }
-//       }
-//     }
-//   }
-//   //module.exports.ipAddr = "192.168.1.147"; // IP адреса в локальній мережі
-// }
-
-let comId;
-
 // -------------  w2 two wire RS485 ------------------------
-if (platform != "win32") {
+
+let comId, comName;
+
+if (emulateDevices) {
+  comId = comName = "fake";
+} else if (platform != "win32") {
   comName = "/dev/ttyUSB0";
   comId = comName.split("/")[2];
 } else {
   comId = comName = "COM3";
 }
 
-const Iface = require("./rs485/class_RS485_iface.js");
+const Iface = emulateDevices
+  ? require("./rs485/class_RS485_iface_real.js")
+  : require("./rs485/class_RS485_iface.js");
+
 let portId = "w2",
   portHeader = `${portId}(${comId})`;
 // module.exports.path = comName;
-ifaces.w2 = new Iface(comName, {
+let props = {
   baudRate: 2400,
   timeoutBetweenCalls: 200,
   id: "w2",
   header: { ua: portHeader, en: portHeader, ru: portHeader },
-});
+};
+// console.dir(props);
+ifaces.w2 = new Iface(comName, props, 700);
 
 // // -- w4 чотирьох провідна лінія ------------------
 // if (platform != "win32") {

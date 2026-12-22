@@ -42,6 +42,7 @@ module.exports = class ClassLoggerManager {
       logger: ".log", // файл з записом параметрів процесу
       tasks: ".tsk", // файл з завданням та описом поточного процесу (програма)
       points: ".pnt", // файл з точками подій
+      regs: ".regs", // опис регістрів на момент старту нового файлу процесу
     };
 
     // масив з id регістрів для забезпечення сталого порядку при записі
@@ -72,12 +73,143 @@ module.exports = class ClassLoggerManager {
       },
     }; //this._states={
     this.state = this._states.stoped;
+    this._writeTimer = null;
+    this._truncateTimer = null;
+    this._writeInProgress = false;
+    this._opChain = Promise.resolve();
+    this._fileChain = Promise.resolve();
     // не можна в цьому місці запускати запис , так як запис запускає processManager і отримуємо 2 конкуруючі паралельні записи
     // ПОМИЛКА: запускаємо запис поточного стану в тимчасовий файл
     // setTimeout(() => {
     //   this.start(this.tmpLogFileName);
     // }, 3000);
   } // constructor
+
+  _enqueue(task) {
+    const run = this._opChain.then(task, task);
+    this._opChain = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
+
+  _withFileLock(task) {
+    const run = this._fileChain.then(task, task);
+    this._fileChain = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
+
+  _clearWriteTimer() {
+    if (this._writeTimer) {
+      clearTimeout(this._writeTimer);
+      this._writeTimer = null;
+    }
+  }
+
+  _clearTruncateTimer() {
+    if (this._truncateTimer) {
+      clearTimeout(this._truncateTimer);
+      this._truncateTimer = null;
+    }
+  }
+
+  _scheduleWrite() {
+    this._clearWriteTimer();
+    this._writeTimer = setTimeout(() => {
+      this.writeLine().catch((error) => {
+        log("e", this.ln + "writeLine()::", error && error.message ? error.message : error);
+      });
+    }, this.period);
+  }
+
+  _scheduleTruncate(delay) {
+    this._clearTruncateTimer();
+    this._truncateTimer = setTimeout(() => {
+      this.truncateTmpFile().catch((error) => {
+        log(
+          "e",
+          this.ln + "truncateTmpFile()::",
+          error && error.message ? error.message : error
+        );
+      });
+    }, delay);
+  }
+
+  _refreshFileList() {
+    this.fileManager.readFileList();
+  }
+
+  _logBaseName(fileName) {
+    if (!fileName) {
+      return "";
+    }
+    const ext = this._fileExtensions.logger;
+    if (fileName.endsWith(ext)) {
+      return fileName.slice(0, -ext.length);
+    }
+    return fileName;
+  }
+
+  _normalizeLogValue(val) {
+    if (typeof val === "number") {
+      return Number.isFinite(val) ? val : null;
+    }
+    if (typeof val === "string" && val.trim() !== "") {
+      const num = Number(val);
+      return Number.isFinite(num) ? num : null;
+    }
+    return null;
+  }
+
+  async _writeHeaderIfMissing() {
+    const logFile = this.fileName + this._fileExtensions.logger;
+    this._refreshFileList();
+    if (this.fileManager.exist(logFile)) {
+      return false;
+    }
+    let firstLine = "time";
+    for (let i = 0; i < this.regsId.length; i++) {
+      firstLine += `\t${this.regsId[i]}`;
+    }
+    firstLine += "\n";
+    await this._withFileLock(() => this.fileManager.writeFile(logFile, firstLine));
+    return true;
+  }
+
+  /** Опис зареєстрованих регістрів для архіву: { regId: {units, header, comment}, ... } */
+  getRegsArchiveDescription() {
+    const res = {};
+    for (let i = 0; i < this.regsId.length; i++) {
+      const reg = this.regs[this.regsId[i]];
+      res[reg.id] = {
+        units: reg.units,
+        header: reg.header,
+        comment: reg.comment,
+      };
+    }
+    return res;
+  }
+
+  /**
+   * Пише опис регістрів у файл процесу, наприклад 2026-12-22_12-42.regs
+   * Лише для нового файлу процесу, щоб архів зберігав опис на момент старту.
+   */
+  async _writeProcessRegsFile() {
+    if (this.fileName === this.tmpLogFileName) {
+      return;
+    }
+    const regsFile = this.fileName + this._fileExtensions.regs;
+    await this._withFileLock(() =>
+      this.fileManager.writeFile(
+        regsFile,
+        JSON.stringify(this.getRegsArchiveDescription())
+      )
+    );
+  }
 
   /**
    * Додає регістр(и) для логування
@@ -102,7 +234,9 @@ module.exports = class ClassLoggerManager {
       throw new Error(ln + "reg.id=undefined");
     }
     this.regs[reg.id] = new ClassLoggerRegisters(reg);
-    this.regsId.push(reg.id);
+    if (!this.regsId.includes(reg.id)) {
+      this.regsId.push(reg.id);
+    }
   }
 
   getRegsDescription(lang = "ua") {
@@ -116,16 +250,39 @@ module.exports = class ClassLoggerManager {
 
   /**
    * Продовжує запис процесу у вказаний файл (наприклад після збою - продовжити процес)
-   * 2024-04-23 Очікує реалізіції
    * @param {String} fileName - назва файлу логу
    */
-  resume(fileName) {
-    if (!this.fileManager.exist(fileName)) {
+  async resume(fileName) {
+    return this._enqueue(() => this._resume(fileName));
+  }
+
+  async _resume(fileName) {
+    let ln = this.ln + `resume(${fileName})::`;
+    const baseName = this._logBaseName(fileName);
+    if (!baseName) {
+      throw new Error(ln + "fileName is empty");
+    }
+    this._refreshFileList();
+    const logFile = baseName + this._fileExtensions.logger;
+    if (!this.fileManager.exist(logFile)) {
       throw new Error(
-        `Cant resume write file, because the Log File '${fileName}' does not exist`
+        `Cant resume write file, because the Log File '${logFile}' does not exist`
       );
     }
-    this.fileName = fileName;
+    await this._stop();
+    this.fileName = baseName;
+    await this._writeHeaderIfMissing();
+    this.state = this._states.going;
+    await this.writeLine();
+    await this.addPoint({
+      ua: `Запис "${logFile}" продовжено`,
+      en: `Write file "${logFile}" resumed.`,
+      ru: `Запись "${logFile}" продолжена.`,
+    });
+    if (this.fileName === this.tmpLogFileName) {
+      this._scheduleTruncate(3000);
+    }
+    log("i", ln, "Resumed");
   }
 
   /**
@@ -133,10 +290,14 @@ module.exports = class ClassLoggerManager {
    * @param {*} fileName
    */
   async start(fileName = "") {
+    return this._enqueue(() => this._start(fileName));
+  }
+
+  async _start(fileName = "") {
     let trace = 1;
     let ln = this.ln + `start(${fileName})::`;
     trace ? log("i", ln, `Started`) : null;
-    await this.stop();
+    await this._stop();
     trace
       ? log("i", ln, `Current records "${this.fileName}" was stoped.`)
       : null;
@@ -144,20 +305,22 @@ module.exports = class ClassLoggerManager {
     if (fileName === "" || fileName == this.tmpLogFileName) {
       fileName = this.tmpLogFileName;
       // видаляємо tmp-файли, бо якщо показувати записи за минулий день - дуже стиснутий графік
-      // 1. тому ми обрізаємо тимчасовий файл і залишаємо останні 3 години
+      // 1. тому ми обрізаємо тимчасовий файл і залишаємо останні 4 години
       // 2. у Замовника сервер буде перезапускатися рідко, тому все буде працювати Ок
       // 3. після  закінчення програми запис буде починатися з початку
       // 4. при наладці, коли змінюєш перелік логуємих регістрів і файл не видаляється - потрібно
       // видаляти тимч. файл вручну, а так це виконується автоматично
+      this._refreshFileList();
       let fn = fileName + this._fileExtensions["logger"];
       if (this.fileManager.exist(fn)) {
-        await this.fileManager.deleteFile(fn);
+        await this._withFileLock(() => this.fileManager.deleteFile(fn));
         log("w", ln + `File ${fn} was deleted`);
       }
 
       fn = fileName + this._fileExtensions["points"];
+      this._refreshFileList();
       if (this.fileManager.exist(fn)) {
-        await this.fileManager.deleteFile(fn);
+        await this._withFileLock(() => this.fileManager.deleteFile(fn));
         log("w", ln + `File ${fn} was deleted`);
       }
     } // if (fileName === "")
@@ -165,22 +328,10 @@ module.exports = class ClassLoggerManager {
     ln = this.ln + `start(${fileName})::`;
     this.fileName = fileName;
     log("i", ln, `Started`);
-    // якщо вказаного файлу немає - пишемо заголовки
-    if (
-      !this.fileManager.exist(this.fileName + this._fileExtensions["logger"])
-    ) {
-      let firstLine = "time";
-      for (let key in this.regs) {
-        if (this.regs.hasOwnProperty(key)) {
-          firstLine += `\t${this.regs[key].id}`;
-        }
-      }
-      firstLine += "\n";
-      await this.fileManager.writeFile(
-        this.fileName + this._fileExtensions["logger"],
-        firstLine
-      );
-    } //if (!this.fileManager.exist(this.fileName+this._fileExtensions["logger"]))
+    const logCreated = await this._writeHeaderIfMissing();
+    if (logCreated) {
+      await this._writeProcessRegsFile();
+    }
 
     // змінюємо стан
     this.state = this._states.going;
@@ -188,7 +339,7 @@ module.exports = class ClassLoggerManager {
     // запускаємо періодичне опитування
     await this.writeLine();
     // додаємо визначну точку
-    this.addPoint({
+    await this.addPoint({
       ua: `Запис ${msg} розпочато`,
       en: `Write file ${msg} started.`,
       ru: `Запись ${msg} начата.`,
@@ -197,24 +348,28 @@ module.exports = class ClassLoggerManager {
     if (this.fileName === this.tmpLogFileName) {
       // оскільки сервер може не перезапускатися тижнями,
       // періодично обрізаємо дані
-      // що старше останніх хх годин (період див. в описі функції)
-      setTimeout(() => {
-        this.truncateTmpFile();
-      }, 3000);
+      // що старше останніх 4 годин
+      this._scheduleTruncate(3000);
     }
   } //   async start(fileName = "")
 
   async stop() {
+    return this._enqueue(() => this._stop());
+  }
+
+  async _stop() {
     let trace = 0,
       ln = this.ln + "stop()::";
     trace ? log("i", ln, `Started this.state.id=${this.state.id}`) : null;
     if (this.state.id == this._states.going.id) {
       this.state = this._states.stoping;
     }
-    //this.state.id = this._states.stoping;
-    while (this.state.id != this._states.stoped.id) {
-      await dummy(2000);
+    this._clearWriteTimer();
+    this._clearTruncateTimer();
+    while (this._writeInProgress) {
+      await dummy(50);
     }
+    this.state = this._states.stoped;
     log("i", ln, `Stoped`);
     return 1;
   }
@@ -227,83 +382,109 @@ module.exports = class ClassLoggerManager {
     let trace = 0,
       ln =
         this.ln + `writeLine(${this.fileName + this._fileExtensions.logger})::`;
-    // якщо режим не "started" - виходимо
-    if (this.state.id != this._states.going.id) {
-      log("i", ln, 'state.id != "going" exit.');
-      if (trace) {
-        log("i", ln, `this.state=`);
-        console.dir(this.state);
-      }
-      this.state = this._states.stoped;
+    if (this._writeInProgress) {
       return 1;
     }
-
-    // опитуємо датчики + формуємо рядок для запису
-    let line = getCurrTimeString();
-
-    for (let i = 0; i < this.regsId.length; i++) {
-      let regName = this.regsId[i];
-      let reg = this.regs[regName];
-      let val = null;
-      try {
-        val = await reg.getValue();
-        trace ? log("i", ln, `${reg.id}.getValue()=`, val) : null;
-      } catch (error) {
-        val = null;
-        log("e", ln, `Error in reg.getValue() for ${regName}:`, error.message);
-        console.dir(error);
+    this._writeInProgress = true;
+    try {
+      // якщо режим не "started" - виходимо
+      if (this.state.id != this._states.going.id) {
+        log("i", ln, 'state.id != "going" exit.');
         if (trace) {
-          log("i", ln, `reg=`);
-          console.dir(reg);
+          log("i", ln, `this.state=`);
+          console.dir(this.state);
         }
+        return 1;
       }
-      val = val === undefined || val === null || isNaN(val) ? null : val;
-      reg.value = val; // зберігаємо значення в регістрі
-      line += `\t${val}`;
-    } // for (let i = 0; i < this.regsId.length; i++) {
-    line += "\n";
-    this.lastDataLine = line;
 
-    await this.fileManager.appendFile(
-      this.fileName + this._fileExtensions.logger,
-      line
-    );
-    trace = 1;
-    trace ? log("", ln, `Was appended line=`, line) : null;
+      // опитуємо датчики + формуємо рядок для запису
+      let line = getCurrTimeString();
 
-    // плануємо наступний запуск
-    setTimeout(() => {
-      this.writeLine();
-    }, this.period);
+      for (let i = 0; i < this.regsId.length; i++) {
+        let regName = this.regsId[i];
+        let reg = this.regs[regName];
+        let val = null;
+        try {
+          val = await reg.getValue();
+          trace ? log("i", ln, `${reg.id}.getValue()=`, val) : null;
+        } catch (error) {
+          val = null;
+          log("e", ln, `Error in reg.getValue() for ${regName}:`, error.message);
+          console.dir(error);
+          if (trace) {
+            log("i", ln, `reg=`);
+            console.dir(reg);
+          }
+        }
+        val = this._normalizeLogValue(val);
+        reg.value = val; // зберігаємо значення в регістрі
+        line += `\t${val}`;
+      } // for (let i = 0; i < this.regsId.length; i++) {
+      line += "\n";
+      this.lastDataLine = line;
+
+      await this._withFileLock(() =>
+        this.fileManager.appendFile(
+          this.fileName + this._fileExtensions.logger,
+          line
+        )
+      );
+      trace ? log("", ln, `Was appended line=`, line) : null;
+    } catch (error) {
+      log(
+        "e",
+        ln,
+        error && error.message ? error.message : error
+      );
+    } finally {
+      this._writeInProgress = false;
+      if (this.state.id == this._states.going.id) {
+        // плануємо наступний запуск
+        this._scheduleWrite();
+      } else {
+        this.state = this._states.stoped;
+      }
+    }
   }
 
   /**
-   * Перевіряє тимчасові файли, залишає інформацію за останню добу
+   * Перевіряє тимчасові файли, залишає інформацію за останні 4 години
    * Так як при перерві в роботі файл tmp буде маленький, а між останніми точками буде
-   * декілька діб, тому розмір не перевіряємо, а просто залишаємо інфо за останню добу
+   * декілька діб, тому розмір не перевіряємо, а просто залишаємо інфо за останні 4 години
    *
    */
   async truncateTmpFile() {
+    let ln = this.ln + "truncateTmpFile()::";
+    this._truncateTimer = null;
     let fileName = this.fileName;
     // --- якщо це файл тимчасового логу плануємо наступгий запуск через 1 годину---------------
-    if (fileName === this.tmpLogFileName) {
+    if (fileName === this.tmpLogFileName && this.state.id == this._states.going.id) {
       let trimTo = Date.now() - 4 * 60 * 60 * 1000; // останні 4 години
-      // перевіряємо розмір файлу
       try {
-        this.fileManager.truncateFileBeforeDate(
-          fileName + this._fileExtensions.logger,
-          trimTo
-        );
-        this.fileManager.truncateFileBeforeDate(
-          fileName + this._fileExtensions.points,
-          trimTo
-        );
+        await this._withFileLock(async () => {
+          this._refreshFileList();
+          const logFile = fileName + this._fileExtensions.logger;
+          const pointsFile = fileName + this._fileExtensions.points;
+          if (this.fileManager.exist(logFile)) {
+            await this.fileManager.truncateFileBeforeDate(logFile, trimTo);
+          }
+          if (this.fileManager.exist(pointsFile)) {
+            await this.fileManager.truncateFileBeforeDate(pointsFile, trimTo);
+          }
+        });
       } catch (error) {
-        log("e", ln + `File  not exist`);
+        log(
+          "e",
+          ln + `File not exist`,
+          error && error.message ? error.message : error
+        );
       }
-      setTimeout(() => {
-        this.truncateTmpFile();
-      }, 1 * 60 * 60 * 1000);
+      if (
+        this.fileName === this.tmpLogFileName &&
+        this.state.id == this._states.going.id
+      ) {
+        this._scheduleTruncate(1 * 60 * 60 * 1000);
+      }
     }
   } //  async truncateTmpFile()
 
@@ -312,9 +493,11 @@ module.exports = class ClassLoggerManager {
    * @param {string} tasks - імя файлу без розширення
    */
   async saveTasks(tasks = {}) {
-    await this.fileManager.writeFile(
-      this.fileName + this._fileExtensions.tasks,
-      JSON.stringify(tasks)
+    await this._withFileLock(() =>
+      this.fileManager.writeFile(
+        this.fileName + this._fileExtensions.tasks,
+        JSON.stringify(tasks)
+      )
     );
   }
 
@@ -324,15 +507,16 @@ module.exports = class ClassLoggerManager {
   async readTasks(fName = "") {
     fName = fName == "" ? this.fileName : fName;
     fName = fName + this._fileExtensions.tasks;
-    if (this.fileManager.exist(fName)) {
-      try {
-        let res = await this.fileManager.readFile(fName);
-        res = JSON.parse(res);
-      } catch (error) {
-        throw new Error(error);
-      }
+    this._refreshFileList();
+    if (!this.fileManager.exist(fName)) {
+      return null;
     }
-    return res;
+    try {
+      let res = await this.fileManager.readFile(fName);
+      return JSON.parse(res);
+    } catch (error) {
+      throw new Error(error);
+    }
   } // async readTasks
 
   /**
@@ -347,9 +531,11 @@ module.exports = class ClassLoggerManager {
       ln = this.ln + "addPoint()::";
     let now = getCurrTimeString();
     let line = now + "\t" + JSON.stringify(note) + "\n";
-    await this.fileManager.appendFile(
-      this.fileName + this._fileExtensions.points,
-      line
+    await this._withFileLock(() =>
+      this.fileManager.appendFile(
+        this.fileName + this._fileExtensions.points,
+        line
+      )
     );
     log("i", ln, `Process point: "${note.en}" was appended! `);
   } //async addPoint(note
@@ -421,7 +607,9 @@ module.exports = class ClassLoggerManager {
       if (Object.hasOwnProperty.call(this._fileExtensions, key)) {
         const ext = this._fileExtensions[key];
         try {
-          await this.fileManager.deleteFile(fileName + ext);
+          await this._withFileLock(() =>
+            this.fileManager.deleteFile(fileName + ext)
+          );
         } catch (error) {
           log("e", error);
         }
