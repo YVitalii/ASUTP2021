@@ -26,6 +26,6 @@ class "ClassDevManagerRegGeneral" {
 }
 
 ClassDevManagerRegGeneral <|== ClassGeneral
-!include ../../ClassGeneral.puml
+!include ../../../ClassGeneral.puml
 
 @enduml

@@ -1,6 +1,6 @@
 @startuml ClassDevManagerGeneral
 
-!include ../../ClassGeneral.puml
+!include ../../../ClassGeneral.puml
 !include ./ClassDevManagerRegGeneral.puml
 
 class "ClassDevManagerGeneral" {

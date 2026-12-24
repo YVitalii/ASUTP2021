@@ -1,8 +1,8 @@
 const clone = require("clone");
-const ClassGeneral = require("../../ClassGeneral");
+const ClassGeneral = require("../../../ClassGeneral");
 const { Dir } = require("fs");
 const types = new Set(["text", "number", "timer", "boolean"]);
-const log = require("../../tools/log");
+const log = require("../../../tools/log");
 
 module.exports = class ClassDevManagerRegGeneral extends ClassGeneral {
   /**
@@ -43,8 +43,9 @@ module.exports = class ClassDevManagerRegGeneral extends ClassGeneral {
     // назва регістру в драйвері
 
     this.driverRegName = props.driverRegName ? props.driverRegName : this.id;
-    trace ? log("i", ln, `props.obsolescence=`, props.obsolescence) : null;
+
     // період за який дані застаріють
+    trace ? log("i", ln, `props.obsolescence=`, props.obsolescence) : null;
     let p = parseInt(props.obsolescence);
     this.obsolescence = isNaN(p) ? 30 : p;
 
@@ -70,13 +71,13 @@ module.exports = class ClassDevManagerRegGeneral extends ClassGeneral {
     if (this.min != undefined) {
       if (val < this.min)
         throw new Error(
-          `val =${val} min must be greater than this.min = ${this.min}!`
+          `val =${val} min must be greater than this.min = ${this.min}!`,
         );
     }
     if (this.max != undefined) {
       if (val > this.max)
         throw new Error(
-          `val =${val} must be lower than this.max = ${this.max}!`
+          `val =${val} must be lower than this.max = ${this.max}!`,
         );
     }
     this._value = val;

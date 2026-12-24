@@ -1,5 +1,5 @@
 @startuml fakeDevice_FlowRegulator
-!include ../classDeviceGeneral/ClassDevManagerGeneral.puml
+!include ../classDeviceGeneral/Manager/ClassDevManagerGeneral.puml
 class fakeDevice_FlowRegulator {
 
 }

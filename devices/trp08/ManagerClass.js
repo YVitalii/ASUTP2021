@@ -1,23 +1,22 @@
-const ClassDevManagerGeneral = require("../classDeviceGeneral/ClassDevManagerGeneral.js");
+const ClassDevManagerGeneral = require("../classDeviceGeneral/Manager/ClassDevManagerGeneral.js");
 const driver = require("./driver.js");
 const log = require("../../tools/log.js");
 const pug = require("pug");
-const units = require("../../config.js").units;
-
-const minutes = { ua: `хв`, en: `min`, ru: `мин` };
+const regs = require("./trp08_manager_registers.js");
 
 class ClassManager extends ClassDevManagerGeneral {
   /**
    * @param {Object} props
-   * @param {Object} props.iface
-   * @param {Number} props.addr
-   * @param {String} props.id
+   * @param {Object} props.iface - інтерфейс приладу
+   * @param {Number} props.addr - адреса приладу в мережі
+   * @param {String} props.id - ідентифікатор приладу
    * @param {Number} [props.addT=0]
-   * @param {Object} [props.emulator] - налаштування емулятора
-   * @param {String} [props.emulator.homeDir]
-   * @param {Number} [props.emulator.period]
-   * @param {Object|null} [props.emulator.furnace] - null або налаштування конструктора моделі печі
-   * @param {Number} [props.emulator.maxT]
+   * @param {Boolean} [props.emulation=false]
+   * @param {Object|null} [props.emulatorSettings] - налаштування емулятора
+   * @param {String} [props.emulatorSettings.homeDir]
+   * @param {Number} [props.emulatorSettings.period]
+   * @param {Object|null} [props.emulatorSettings.furnace] - null або налаштування конструктора моделі печі
+   * @param {Number} [props.emulatorSettings.maxT]
    */
   constructor(props = {}) {
     props.driver = driver;
@@ -28,143 +27,21 @@ class ClassManager extends ClassDevManagerGeneral {
       ru: `ТРП-08`,
     };
     props.managerDir = __dirname;
-    const emulator = props.emulator || {};
-    props.emulator = {
-      homeDir: emulator.homeDir,
-      period: emulator.period,
-      furnace: emulator.furnace == null ? null : emulator.furnace,
-      maxT: emulator.maxT,
-    };
+    props.emulation = props.emulation === true || props.emulate === true;
+    const emulatorSettings = props.emulatorSettings || props.emulator || null;
+    props.emulatorSettings = emulatorSettings
+      ? {
+          homeDir: emulatorSettings.homeDir,
+          period: emulatorSettings.period,
+          furnace:
+            emulatorSettings.furnace == null ? null : emulatorSettings.furnace,
+          maxT: emulatorSettings.maxT,
+        }
+      : null;
+    props.regs = regs;
+
     super(props);
     this.addT = props.addT ? props.addT : 0;
-
-    this.addRegister([
-      {
-        id: "T",
-        comment: {
-          ua: `Поточна температура`,
-          en: `Current temperature`,
-          ru: `Текущая температура`,
-        },
-        units: units.degC,
-        type: "number",
-        min: 0,
-        max: 1300,
-        readonly: true,
-        obsolescence: 10,
-      },
-      {
-        id: "state",
-        comment: {
-          ua: `Стан приладу`,
-          en: `State of device`,
-          ru: `Состояние прибора`,
-        },
-        type: "number",
-        obsolescence: 20,
-      },
-      {
-        id: "timer",
-        comment: {
-          ua: `Час від початку кроку`,
-          en: `Step timer`,
-          ru: `Время от начала шага`,
-        },
-        units: minutes,
-        type: "timer",
-        readonly: true,
-        obsolescence: 60,
-      },
-      {
-        id: "regMode",
-        comment: {
-          ua: `Закон регулювання`,
-          en: `Control law`,
-          ru: `Закон регулирования`,
-        },
-        type: "number",
-        min: 0,
-        max: 3,
-        obsolescence: 60,
-      },
-      {
-        id: "tT",
-        comment: {
-          ua: `Цільова температура`,
-          en: `Goal temperature`,
-          ru: `Целевая температура`,
-        },
-        units: units.degC,
-        type: "number",
-        min: 0,
-        max: 1300,
-        obsolescence: 60,
-      },
-      {
-        id: "H",
-        comment: {
-          ua: `Час розігрівання`,
-          en: `Heating time`,
-          ru: `Время разогрева`,
-        },
-        units: minutes,
-        type: "timer",
-        obsolescence: 60,
-      },
-      {
-        id: "Y",
-        comment: {
-          ua: `Час витримки`,
-          en: `Holding time`,
-          ru: `Время выдержки`,
-        },
-        units: minutes,
-        type: "timer",
-        obsolescence: 60,
-      },
-      {
-        id: "o",
-        comment: {
-          ua: `Підсилення ПІД або гістерезис`,
-          en: `PID gain or hysteresis`,
-          ru: `Усиление ПИД или гистерезис`,
-        },
-        type: "number",
-        obsolescence: 60,
-      },
-      {
-        id: "ti",
-        comment: {
-          ua: `Час інтегрування`,
-          en: `Integration time`,
-          ru: `Время интегрирования`,
-        },
-        type: "number",
-        obsolescence: 60,
-      },
-      {
-        id: "td",
-        comment: {
-          ua: `Час диференціювання`,
-          en: `Derivative time`,
-          ru: `Время дифференцирования`,
-        },
-        type: "number",
-        obsolescence: 60,
-      },
-      {
-        id: "u",
-        comment: {
-          ua: `Зміщення ПІД`,
-          en: `PID offset`,
-          ru: `Смещение ПИД`,
-        },
-        type: "number",
-        min: 0,
-        max: 99,
-        obsolescence: 60,
-      },
-    ]);
 
     log("w", this.ln, ` ==> Device was created`);
   }
@@ -175,12 +52,6 @@ class ClassManager extends ClassDevManagerGeneral {
 
   async getT() {
     return this.getRegister("T");
-  }
-
-  /** Крок моделі печі та терморегулятора емулятора. */
-  async calculate() {
-    if (!this.emulator || typeof this.emulator.calculate != "function") return;
-    await this.emulator.calculate();
   }
 
   /**
@@ -225,40 +96,21 @@ class ClassManager extends ClassDevManagerGeneral {
     return props;
   }
 
-  async setRegister(regName, value) {
-    const reg = this.regs[regName];
-    if (!reg) throw new Error(`regs[${regName}] is undefined!`);
-    const res = await this.iteration(this.driver.setRegPromise.bind(this.driver), {
-      iface: this.iface,
-      devAddr: this.addr,
-      regName: reg.driverRegName,
-      value,
-    });
-    reg.value = res.value;
-    return `${regName}=${res.value}; `;
-  }
-
   async setParams(params = {}) {
-    let resString = "";
-    for (const prop in params) {
-      if (Object.prototype.hasOwnProperty.call(params, prop)) {
-        resString += await this.setRegister(prop, params[prop]);
-      }
-    }
-    return resString;
+    return this.setRegs(params);
   }
 
   async start(regs = {}) {
     await this.stop();
     if (regs && Object.keys(regs).length > 0) {
-      await this.setParams(this.parseRegs(regs));
+      await this.setRegs(this.parseRegs(regs));
     }
-    await this.setRegister("state", 17);
+    await this.setReg("state", 17);
     return 1;
   }
 
   async stop() {
-    await this.setRegister("state", 1);
+    await this.setReg("state", 1);
     return 1;
   }
 

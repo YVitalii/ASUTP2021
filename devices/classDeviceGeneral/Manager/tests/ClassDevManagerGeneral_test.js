@@ -1,9 +1,9 @@
 const chai = require("chai");
 const sinon = require("sinon");
-const ClassDevManagerGeneral = require("./ClassDevManagerGeneral.js");
-const log = require("../../tools/log.js");
-const { dummyPromise } = require("../../tools/dummy.js");
-const ClassDevManagerRegGeneral = require("./ClassDevManagerRegGeneral.js");
+const ClassDevManagerGeneral = require("../ClassDevManagerGeneral.js");
+const log = require("../../../../tools/log.js");
+const { dummyPromise } = require("../../../../tools/dummy.js");
+const ClassDevManagerRegGeneral = require("../ClassDevManagerRegGeneral.js");
 const expect = chai.expect;
 
 describe("ClassDevManagerGeneral", function () {

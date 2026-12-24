@@ -19,7 +19,7 @@ class "ClassDriverGeneral" as ClassDriverGeneral {
 ClassGeneral --|> ClassDriverGeneral
 ClassDriverRegisterGeneral o--o ClassDriverGeneral
 
-!include ../../ClassGeneral.puml
+!include ../../../ClassGeneral.puml
 !include ./ClassDriverRegisterGeneral.puml
 
 @enduml

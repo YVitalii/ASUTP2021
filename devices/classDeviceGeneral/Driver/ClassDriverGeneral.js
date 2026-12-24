@@ -1,10 +1,10 @@
 /** типовий драйвер приладу */
 
 // запуск тестів
-// mocha  ../tests/t_createDriverGeneral.js -w
-const log = require("../../tools/log");
+// mocha  ./tests/t_createDriverGeneral.js -w
+const log = require("../../../tools/log");
 
-const ClassGeneral = require("../../ClassGeneral");
+const ClassGeneral = require("../../../ClassGeneral");
 const ClassDriverRegisterGeneral = require("./ClassDriverRegisterGeneral");
 
 module.exports = class ClassDriverGeneral extends ClassGeneral {

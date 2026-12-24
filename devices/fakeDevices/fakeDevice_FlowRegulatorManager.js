@@ -1,7 +1,7 @@
-const ClassDevManagerGeneral = require("../classDeviceGeneral/ClassDevManagerGeneral.js");
+const ClassDevManagerGeneral = require("../classDeviceGeneral/Manager/ClassDevManagerGeneral.js");
 const iface = require("../../rs485/class_RS485_emulator.js");
 const dummy = require("../../tools/dummy.js").dummyPromise;
-const ClassFakeDriver = require("../classDeviceGeneral/ClassDriver_Fake.js");
+const ClassFakeDriver = require("../classDeviceGeneral/Driver/ClassDriver_Fake.js");
 
 class FlowRegulatorManager extends ClassDevManagerGeneral {
   constructor(props = {}) {

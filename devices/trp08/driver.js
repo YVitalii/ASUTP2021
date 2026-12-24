@@ -1,4 +1,4 @@
-const ClassDriverGeneral = require("../classDeviceGeneral/ClassDriverGeneral");
+const ClassDriverGeneral = require("../classDeviceGeneral/Driver/ClassDriverGeneral");
 const { degC } = require("../../config.js").units;
 
 const minutes = { ua: `хв`, en: `min`, ru: `мин` };

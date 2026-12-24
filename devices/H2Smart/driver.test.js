@@ -1,6 +1,6 @@
 const chai = require("chai");
 const sinon = require("sinon");
-const ClassDriverGeneral = require("../classDeviceGeneral/ClassDriverGeneral");
+const ClassDriverGeneral = require("../classDeviceGeneral/Driver/ClassDriverGeneral");
 const driverModule = require("./driver");
 
 const { expect } = chai;

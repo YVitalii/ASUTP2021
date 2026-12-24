@@ -1,6 +1,6 @@
 /** типовий регістр драйвера  */
-const ClassGeneral = require("../../ClassGeneral");
-const log = require("../../tools/log");
+const ClassGeneral = require("../../../ClassGeneral");
+const log = require("../../../tools/log");
 let trace = 1,
   ln = `${__filename}::`;
 /* Заготовка для опису регістру

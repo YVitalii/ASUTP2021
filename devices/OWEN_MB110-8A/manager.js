@@ -1,4 +1,4 @@
-const ClassDevManagerGeneral = require("../classDeviceGeneral/ClassDevManagerGeneral.js");
+const ClassDevManagerGeneral = require("../classDeviceGeneral/Manager/ClassDevManagerGeneral.js");
 const driver = require("./driver.js");
 const log = require("../../tools/log.js");
 const pug = require("pug");

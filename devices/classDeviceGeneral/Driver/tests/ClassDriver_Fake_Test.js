@@ -1,10 +1,10 @@
-// cd ./devices/classDeviceGeneral
+// cd ./devices/classDeviceGeneral/Driver
 // supervisor --no-restart-on exit --w '.' ./tests/ClassDriver_Fake_Test.js
 const assert = require("assert");
 const test = require("node:test");
 const clone = require("clone");
 const makeFake = require("../makeFakeDriver.js");
-// let device = require("../../trp08/makeNewDriverFromOld.js");
+// let device = require("../../../trp08/archiv/makeNewDriverFromOld.js");
 
 // ------------ виготовляємо емулятор приладу -------------------
 const ClassDriverGeneral = require("../ClassDriverGeneral.js");

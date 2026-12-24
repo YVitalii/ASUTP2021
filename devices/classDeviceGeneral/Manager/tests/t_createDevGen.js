@@ -1,10 +1,10 @@
 const ClassDeviceManagerGeneral = require("../ClassDeviceManagerGeneral");
-const iface = require("../../../conf_iface").w2;
-const driver = require("../../trp08/driver");
-const dummy = require("../../../tools/dummy").dummyPromise;
+const iface = require("../../../../conf_iface").w2;
+const driver = require("../../../trp08/driver");
+const dummy = require("../../../../tools/dummy").dummyPromise;
 let trace = 1,
   ln = __filename + "::";
-const log = require("../../../tools/log");
+const log = require("../../../../tools/log");
 let props = {
   id: "trp08",
   iface,

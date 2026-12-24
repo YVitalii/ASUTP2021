@@ -1,4 +1,4 @@
-const Register = require("./ClassDriverRegisterGeneral");
+const Register = require("../ClassDriverRegisterGeneral");
 
 const assert = require("assert");
 

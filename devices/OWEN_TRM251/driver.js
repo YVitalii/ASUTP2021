@@ -1,4 +1,4 @@
-const ClassDriverGeneral = require("../classDeviceGeneral/ClassDriverGeneral");
+const ClassDriverGeneral = require("../classDeviceGeneral/Driver/ClassDriverGeneral");
 const { degC, lpm, m3ph, percent } = require("../../config.js").units;
 const log = require("../../tools/log.js"); // логер
 const gLn = "TRM251_driver::";

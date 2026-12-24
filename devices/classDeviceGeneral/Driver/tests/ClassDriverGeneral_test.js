@@ -1,7 +1,7 @@
-const ClassDriverGeneral = require("./ClassDriverGeneral");
+const ClassDriverGeneral = require("../ClassDriverGeneral");
 const assert = require("assert");
 const { expect } = require("chai");
-const ClassDriverRegisterGeneral = require("./ClassDriverRegisterGeneral");
+const ClassDriverRegisterGeneral = require("../ClassDriverRegisterGeneral");
 const props = { id: "driverTrp08" };
 
 // ------------ функції для імітатора iface -----------

@@ -1,11 +1,13 @@
 /** Модуль експортує батьківський клас що містить загальні властивості + методи для всіх менеджерів приладів */
 
-const log = require("../../tools/log.js");
-const { dummyPromise } = require("../../tools/dummy.js");
-let test = require("../../config.js").test;
+const log = require("../../../tools/log.js");
+const { dummyPromise } = require("../../../tools/dummy.js");
+let test = require("../../../config.js").test;
 const ClassDeviceRegGeneral = require("./ClassDevManagerRegGeneral.js");
-const ClassGeneral = require("../../ClassGeneral.js");
+const ClassGeneral = require("../../../ClassGeneral.js");
 const pug = require("pug");
+
+const timeoutErrorsCounterMax = 5;
 
 module.exports = class ClassDevManagerGeneral extends ClassGeneral {
   /**
@@ -13,8 +15,10 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
    * @param {Object} props - додаткові налаштування конкретного приладу
    * @param {Object} props.iface - об'єкт інтерфейсу до якого підключено цей прилад, повинен мати функцію send()
    * @param {Integer} props.addr - адреса приладу в iface
-   * @param {Object} props.driver - драйвер приладу
-   * @param {Object} [props.emulator] - налаштування емулятора приладу
+   * @param {Object} [props.driver=undefined] - драйвер приладу
+   * @param {Object|null} [props.emulatorSettings=null] - налаштування емулятора приладу
+   * @param {Boolean} [props.emulation=false] - увімкнути емуляцію приладу
+   * @param {Array} [props.regs] - описи регістрів для this.addRegister()
    * @param {Object} props.period.if - визначає затримки між запитами для різних ситуацій
    * @param {Integer} props.period.if.portNotOpened=5 - якщо порт не відкрито
    * @param {Integer} props.period.if.timeOut=5 - якщо прилад не відповідає
@@ -22,7 +26,7 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
    * @param {Integer} props.period.if.deviceBusy=2 - прилад зайнятий
    */
 
-  constructor(props) {
+  constructor(props = {}) {
     super(props);
 
     let trace = 0,
@@ -52,10 +56,14 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
     ln = this.ln + ln;
 
     // ----------- driver -------------
-    if (!props.driver || typeof props.driver.getRegPromise != "function") {
+    if (
+      !props.driver ||
+      typeof props.driver.getRegPromise != "function" ||
+      typeof props.driver.setRegPromise != "function"
+    ) {
       throw new Error(
         ln +
-          `"driver" for the device must be defined and must has the function "getRegPromise"!`,
+          `"driver" must be defined and must have functions "getRegPromise" and "setRegPromise"!`,
       );
     }
     this.driver = props.driver;
@@ -82,29 +90,27 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
     // поточне значення
     this.period.value = this.period.if.portNotOpened;
 
-    // -------- лічильник помилок -----------
-    /**
-     * @property лічильник помилок
-     * @prop {Number} value - поточне значення лічильника
-     * @prop {Number} max - максимальне значення лічильника
-     */
-    this.errorCounter = {
-      value: 0, //поточне значення
-      max: test ? 3 : 10, //максимальне значення
-    };
+    /** лічильник помилок timeout */
+    this.timeoutErrorsCounter = 0;
 
     /** ознака відсутності звязку з приладом */
     this.offLine = false;
+    this.OffLine = false;
 
     // налаштування емулятора: homeDir, period, furnace, maxT
-    this.emulatorProps = props.emulator || {};
+    props.emulatorSettings =
+      props.emulatorSettings === undefined ? null : props.emulatorSettings;
+    this.emulatorSettings = props.emulatorSettings;
+    this.emulatorProps = props.emulatorSettings || {};
     this.furnace =
       this.emulatorProps.furnace == null ? null : this.emulatorProps.furnace;
-    this.emulate = props.emulate == true;
-    if (this.emulate) {
+    props.emulation = props.emulation === true;
+    this.emulation = props.emulation;
+    this.emulate = this.emulation;
+    if (this.emulation) {
       if (!props.managerDir) {
         throw new Error(
-          ln + `"managerDir" must be defined when props.emulate=true`,
+          ln + `"managerDir" must be defined when props.emulation=true`,
         );
       }
       const Emulator = require(props.managerDir + "/emulator");
@@ -115,6 +121,12 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
       });
       this.iface.addDevice(emulator);
       this.emulator = emulator;
+    }
+
+    if (Array.isArray(props.regs)) {
+      for (const reg of props.regs) {
+        this.addRegister(reg);
+      }
     }
   } // constructor
 
@@ -137,6 +149,12 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
   async stop(regs = {}) {
     log("w", "stop()::", "Not defined yet");
     return 1;
+  }
+
+  /** Крок моделі печі та терморегулятора емулятора. */
+  async calculate() {
+    if (!this.emulator || typeof this.emulator.calculate != "function") return;
+    await this.emulator.calculate();
   }
 
   /**
@@ -229,49 +247,78 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
    * @returns {Object} - {regName:this.regs[regName].value,..} наприклад {offLine:true,T:50,H:10,..}
    */
   async getRegsValues(regsList = undefined) {
-    let trace = 0,
-      ln = this.ln + `getRegsValues()::`;
     let res = {};
+    let keys = [];
     // якщо не вказано перелік регістрів - повертаємо всі
     if (regsList == undefined) {
-      // якщо перелік регістрів не вказано - повертаємо всі
       for (const key in this.regs) {
         if (Object.hasOwnProperty.call(this.regs, key)) {
-          res[key] = this.regs[key].value;
+          keys.push(key);
         }
       }
     } else {
-      // вибираємо значення згідно переліку
-      regsList = this.parseRegsList(regsList);
-      for (let i = 0; i < regsList.length; i++) {
-        const element = regsList[i];
-        res[element] = this.regs[element].value;
-      }
+      keys = this.parseRegsList(regsList);
     }
 
-    // перевіряємо актуальність значень і, за потреби, оновлюємо
-    for (const key in res) {
-      if (Object.hasOwnProperty.call(res, key)) {
-        // key;
+    for (const key of keys) {
+      res[key] = await this.getReg(key);
+    }
+    res.offLine = this.offLine;
+    return res;
+  }
 
-        if (this.regs[key].isActual()) {
-          continue;
-        }
-        if (!this.offLine) {
-          trace
-            ? log(
-                "i",
-                ln,
-                `key=`,
-                key,
-                ":: Was requested the current value from device.",
-              )
-            : null;
-          // ставимо в чергу запит на зчитування поточного значення регістра
-          await this.getRegister(key);
-        } // if (!this.offLine)
-        res[key] = this.regs[key].value;
+  /**
+   * Перевіряє значення, пише регістри в прилад і повертає відповідь як getRegsValues.
+   * @param {Object} regs - { regName: value, ... }
+   * @returns {Promise<Object>} { regName: value, ..., offLine }
+   */
+  async setRegs(regs = {}) {
+    const ln = this.ln + "setRegs()::";
+    if (!regs || typeof regs !== "object" || Array.isArray(regs)) {
+      throw new Error(ln + "regs must be an object { regName: value }");
+    }
+
+    const entries = [];
+    for (const regName in regs) {
+      if (!Object.prototype.hasOwnProperty.call(regs, regName)) continue;
+      const reg = this.regs[regName];
+      const value = regs[regName];
+      if (!reg) {
+        throw new Error(ln + `regs[${regName}] is undefined!`);
       }
+      if (reg.readonly) {
+        throw new Error(ln + `Register "${regName}" is readonly!`);
+      }
+      if (value === undefined || value === null) {
+        throw new Error(ln + `Value of "${regName}" must be defined!`);
+      }
+      if (reg.min != undefined && value < reg.min) {
+        throw new Error(
+          ln + `val=${value} must be greater than ${regName}.min=${reg.min}!`,
+        );
+      }
+      if (reg.max != undefined && value > reg.max) {
+        throw new Error(
+          ln + `val=${value} must be lower than ${regName}.max=${reg.max}!`,
+        );
+      }
+      entries.push([regName, value, reg]);
+    }
+
+    const res = {};
+    for (const [regName, value, reg] of entries) {
+      const writtenRes = await this.setRegDirectly(regName, value);
+      if (writtenRes == null) {
+        res[regName] = null;
+        continue;
+      }
+      const written = Array.isArray(writtenRes) ? writtenRes[0] : writtenRes;
+      if (written && written.value !== undefined) {
+        reg.value = written.value;
+      } else {
+        reg.value = value;
+      }
+      res[regName] = reg.value;
     }
     res.offLine = this.offLine;
     return res;
@@ -332,11 +379,15 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
       ? log(
           "i",
           ln,
-          `Started: this.busy=${this.busy}; this.offLine=${this.offLine} this.errorCounter.value=${this.errorCounter.value}\n Wait port opening. `,
+          `Started: this.busy=${this.busy}; this.offLine=${this.offLine} this.timeoutErrorsCounter=${this.timeoutErrorsCounter}`,
         )
       : null;
-    // очікуємо відкриття порту, якщо він ще не відкритий
-    await this.testPortOpened();
+
+    if (!this.iface.isOpened) {
+      trace ? log("i", ln, `Port not opened! Return null.`) : null;
+      return null;
+    }
+
     // очікуємо, якщо наразі виконується поточний запит
     // тобто закінчення попередньої операції
     let i = 0,
@@ -358,80 +409,59 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
     // встановлюємо ознаку транзакції
     this.busy = true;
 
-    period = this.period.if.timeOut * (this.offLine ? 5 : 1);
-
-    let res,
-      resString = "";
-    // скидаємо лічильник
-    i = 0;
+    let res;
     // ознака успішності операції
     let ok = false;
-    // відповідь приладу, а не синтетичний "Device offline!"
-    let delivered = false;
-    do {
-      try {
-        // перед кожною транзакцією перевіряємо стан порту, так як за
-        // час, що пройшов від останнього запиту, порт може стати закритим
-        await this.testPortOpened();
-        // даємо запит на запис
-        res = await funcItem(params);
-        // все пройшло успішно
-        ok = true;
-        delivered = true;
-        trace ? log("i", ln, `res=`, res) : null;
-      } catch (error) {
-        let trace = 1;
-        // трапилась помилка
-        if (trace) {
-          // log("w", ln, `error=`);
-          log("e", ln, `error=`, error.messages.ua);
-          // console.dir(error);
+    try {
+      do {
+        if (!this.iface.isOpened) {
+          return null;
         }
-        //log("e", ln, "err=", error.messages.en);
-        // Помилка регістра (наприклад Modbus на tT) не є обривом лінії.
-        if (!this.countsLinkError(error, params)) {
-          this.busy = false;
-          throw error;
-        }
-        // лічимо помилки
-        if (!this.offLine) this.errorCounter.value += 1;
-        if (this.errorCounter.value >= this.errorCounter.max) {
-          // з приладом немає зв'язку
-          this.errorCounter.value = this.errorCounter.max;
-          this.offLine = true;
-          log("e", ln + "Device offline!");
-          // знімаємо ознаку зайнятості
-          this.busy = false;
-          res = [{ value: null, note: "Device offline!" }];
-          //await dummyPromise(period * 1000);
+        try {
+          res = await funcItem(params);
           ok = true;
-          break;
-        }
+          this.timeoutErrorsCounter = 0;
+          this.offLine = false;
+          this.OffLine = false;
+          trace ? log("i", ln, `res=`, res) : null;
+        } catch (error) {
+          const errText =
+            (error && error.messages && error.messages.ua) ||
+            (error && error.message) ||
+            error;
+          log("e", ln, `error=`, errText);
 
-        trace
-          ? log(
-              "",
-              ln +
-                `errCounter=${this.errorCounter.value}. offLine=${this.offLine}. Try again.. ${i} after ${period}s`,
-            )
-          : null;
-        i++;
-        // очікуємо період
-        await dummyPromise(period * 1000);
-      }
-    } while (!ok);
-    // знімаємо ознаку зайнятості
-    this.busy = false;
-    if (delivered) {
-      // будь-яка успішна транзакція відновлює лінію, навіть якщо value = 0 або null
-      this.errorCounter.value = 0;
-      this.offLine = false;
-      trace ? log("i", ln + "Iteration completed") : null;
+          if (this.isModbusError(error)) {
+            throw error;
+          }
+
+          this.timeoutErrorsCounter += 1;
+          if (this.timeoutErrorsCounter > timeoutErrorsCounterMax) {
+            this.offLine = true;
+            this.OffLine = true;
+            log("e", ln + "Device offline!");
+            await dummyPromise(this.period.if.timeOut * 1000);
+          } else {
+            await dummyPromise(this.period.if.timeOut * 1000);
+          }
+        }
+      } while (!ok);
+    } finally {
+      this.busy = false;
     }
 
-    // повертаємо результат
     return res;
   } //async iteration
+
+  /**
+   * Валідна помилка Modbus: прилад відповів кодом винятку.
+   * @param {Error} error
+   * @returns {boolean}
+   */
+  isModbusError(error) {
+    const code = error && error.code;
+    return Number.isInteger(code) && code >= 1 && code <= 11;
+  }
 
   /**
    * false — помилка не обрив лінії: лічильник і offLine не змінюються, повтору немає.
@@ -440,7 +470,43 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
    * @returns {boolean}
    */
   countsLinkError(error, params) {
-    return true;
+    return !this.isModbusError(error);
+  }
+
+  /**
+   * Читає регістр з приладу через iteration, без кешу.
+   * @param {String} regName
+   * @returns {Promise<*>} результат iteration
+   */
+  async getRegDirectly(regName) {
+    const reg = this.regs[regName];
+    if (!reg) {
+      throw new Error(this.ln + `getRegDirectly: regs[${regName}] is undefined!`);
+    }
+    return this.iteration(this.driver.getRegPromise.bind(this.driver), {
+      iface: this.iface,
+      devAddr: this.addr,
+      regName: reg.driverRegName,
+    });
+  }
+
+  /**
+   * Пише регістр у прилад через iteration, без кешу.
+   * @param {String} regName
+   * @param {*} value
+   * @returns {Promise<*>} результат iteration
+   */
+  async setRegDirectly(regName, value) {
+    const reg = this.regs[regName];
+    if (!reg) {
+      throw new Error(this.ln + `setRegDirectly: regs[${regName}] is undefined!`);
+    }
+    return this.iteration(this.driver.setRegPromise.bind(this.driver), {
+      iface: this.iface,
+      devAddr: this.addr,
+      regName: reg.driverRegName,
+      value,
+    });
   }
 
   /** Функція записує 1 регістр в фізичний прилад
@@ -452,30 +518,25 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
       ln = this.ln + `setRegister(${regName}=${value})::`;
     trace ? log("i", ln, `Started`) : null;
     let reg = this.regs[regName];
-    // перевіряємо імя регістру
     if (!reg) {
       throw new Error(ln + "regs[regName] is undefined!");
     }
-    let res;
-    // даємо запит на запис
-    res = await this.iteration(this.driver.setRegPromise.bind(this.driver), {
-      iface: this.iface,
-      id: this.addr,
-      regName: reg.driverRegName,
-      value: value,
-    });
-    // оновлюємо дані в state
+    const res = await this.setRegDirectly(regName, value);
     trace ? log("i", ln, `res=`, res) : null;
-    reg.value = res.value;
-    return `${regName}=${res.value}; `;
+    if (res == null) {
+      return null;
+    }
+    const written = Array.isArray(res) ? res[0] : res;
+    if (written && written.value !== undefined) {
+      reg.value = written.value;
+    } else {
+      reg.value = value;
+    }
+    return reg.value;
   } //async setRegister(regName, value)
 
   async getParams(params) {
     return this.getRegsValues(params);
-  }
-
-  getAddT() {
-    return 0;
   }
 
   /** Функція повертає значення 1 регістра якщо ще не застарів - то поточне значення з regs, інакше з приладу
@@ -487,25 +548,10 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
       ln = this.ln + `getRegister("${regName}")::`;
     trace ? log("i", ln, `Started`) : null;
     let reg = this.regs[regName];
-    // перевіряємо імя регістру
     if (!reg) {
       throw new Error(ln + `regs[${regName}] is undefined!`);
     }
-    if (trace) {
-      log("i", ln, `Old reg=`);
-      console.dir(reg);
-    }
-    // до2025-09-19 в цьому місці неможна робити перевірку - бо звязок з приладом не відновиться ніколи
-    // якщо прилад відсутній в мережі
-    // if (this.offLine) {
-    //   // якщо прилад відсутній в мережі
-    //   trace ? log("i", ln, `Device is offline!`) : null;
-    //   reg.value = null;
-    //   return null;
-    // }
-    // перевіряємо чи актуальні дані
     if (reg.isActual()) {
-      // повертаємо актуальні дані
       trace
         ? log("i", ln, `${regName} = ${reg.value}`, " - from memory")
         : null;
@@ -513,27 +559,25 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
     }
     let res;
     try {
-      // поточне значення застаріло - даємо запит на читання
-      res = await this.iteration(this.driver.getRegPromise.bind(this.driver), {
-        iface: this.iface,
-        devAddr: this.addr,
-        regName: reg.driverRegName,
-      });
+      res = await this.getRegDirectly(regName);
     } catch (error) {
       log("e", ln, error && error.message ? error.message : error);
       throw error;
     }
-    // оновлюємо дані в state
     trace ? log("i", ln, `res=`, res) : null;
-    if (res[0] && res[0].value != undefined) {
-      reg.value = res[0].value;
-      if (res[0].detail && res[0].detail.afterGet) {
-        reg.note = res[0].detail.afterGet.note;
+    if (res == null) {
+      return null;
+    }
+    const item = Array.isArray(res) ? res[0] : res;
+    if (item && item.value != undefined) {
+      reg.value = item.value;
+      if (item.detail && item.detail.afterGet) {
+        reg.note = item.detail.afterGet.note;
       }
     }
 
     return reg.value;
-  } //async setRegister(regName, value)
+  } //async getRegister(regName)
 
   /**
    * Повертає html з компактним поданням пристрою
@@ -553,3 +597,6 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
     return pug.render(`p ${this.ln}getFullHtml(): Not defined yet`);
   }
 }; // class
+
+module.exports.prototype.getReg = module.exports.prototype.getRegister;
+module.exports.prototype.setReg = module.exports.prototype.setRegister;

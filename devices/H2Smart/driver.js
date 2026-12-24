@@ -1,7 +1,7 @@
 /** Опис регістрів */
 /** Детально: .\_SWdrawings\Модернизация\ХТО\_Информация\Nitrex_UPC-group\Азотування\H2-smart */
 const { units } = require("../../config");
-const ClassDriverGeneral = require("../classDeviceGeneral/ClassDriverGeneral");
+const ClassDriverGeneral = require("../classDeviceGeneral/Driver/ClassDriverGeneral");
 const { degC, lpm, m3ph, percent } = require("../../config.js").units;
 
 const _getFC3 = function (env) {

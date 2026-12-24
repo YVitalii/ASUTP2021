@@ -5,9 +5,9 @@ import path from "path";
 
 const require = createRequire(import.meta.url);
 const ClassDevManagerGeneral = require("../ClassDevManagerGeneral.js");
-const Trp08Manager = require("../../trp08/manager.js");
-const Emulator = require("../../trp08/emulator");
-const Furnace = require("../../furnaceModel/ClassFurnaceModel.js");
+const Trp08Manager = require("../../../trp08/manager.js");
+const Emulator = require("../../../trp08/emulator");
+const Furnace = require("../../../furnaceModel/ClassFurnaceModel.js");
 
 function makeIface() {
   const devices = {};
@@ -23,6 +23,7 @@ function makeIface() {
 function makeDriver() {
   return {
     getRegPromise() {},
+    setRegPromise() {},
     has() {
       return true;
     },
@@ -63,7 +64,7 @@ describe("ClassDevManagerGeneral emulator", () => {
     expect(manager.emulator.furnaceModel.ln).toBe("furnace1_e_fMod::");
     expect(iface.devices[2]).toBe(manager.emulator);
     expect(Emulator).toBe(
-      require(path.join(__dirname, "../../trp08/emulator")),
+      require(path.join(__dirname, "../../../trp08/emulator")),
     );
   });
 

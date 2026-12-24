@@ -1,4 +1,4 @@
-const ClassDriverGeneral = require("../classDeviceGeneral/ClassDriverGeneral.js");
+const ClassDriverGeneral = require("../../classDeviceGeneral/Driver/ClassDriverGeneral.js");
 const log = require("../../tools/log.js");
 const {
   fromBCD,

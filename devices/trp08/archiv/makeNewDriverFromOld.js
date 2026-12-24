@@ -7,7 +7,7 @@
  */
 
 const oldDriver = require("./driverOld");
-const ClassDriverGeneral = require("../classDeviceGeneral/ClassDriverGeneral");
+const ClassDriverGeneral = require("../../classDeviceGeneral/Driver/ClassDriverGeneral");
 const newDriver = new ClassDriverGeneral({
   id: "trp08driver",
 });
