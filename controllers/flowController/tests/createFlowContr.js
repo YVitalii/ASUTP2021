@@ -1,8 +1,5 @@
 // browser-sync start --server --browser "Chrome" --files "stylesheets/*.css, *.html"
-const emulate = 1; // 1- використовувати емулятор для Device
-const Device = emulate
-  ? require("../../../devices/WAD-MIO-MAXPro-645/emulator.js")
-  : require("../../../devices/WAD-MIO-MAXPro-645/manager.js");
+const Device = require("../../../devices/WAD-MIO-MAXPro-645/manager.js");
 const iface = require("../../../conf_iface.js");
 const FlowController = require("../classFlowController.js");
 const save = require("fs").writeFile;

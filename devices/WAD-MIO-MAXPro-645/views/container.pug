@@ -1,0 +1,26 @@
+.col-12.mb-2
+  div.MAXPro645(
+    id=(prefix || "") + id
+    data-device-id=id
+    data-full=headers.fullComponent ? "true" : "false"
+    data-base-url=baseUrl || ""
+  )
+script.
+  if (!window.__deviceMaxproAssets) {
+    window.__deviceMaxproAssets = true;
+    var style = document.createElement("link");
+    style.rel = "stylesheet";
+    style.href = "/device_maxpro/assets/device_maxpro.css";
+    document.head.appendChild(style);
+    var loadDeviceMaxpro = function () {
+      var script = document.createElement("script");
+      script.src = "/device_maxpro/device_maxpro.js";
+      script.async = false;
+      document.body.appendChild(script);
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", loadDeviceMaxpro);
+    } else {
+      loadDeviceMaxpro();
+    }
+  }

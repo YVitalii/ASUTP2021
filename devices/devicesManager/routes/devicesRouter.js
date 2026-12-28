@@ -3,6 +3,7 @@ var router = express.Router();
 const pug = require("pug");
 const resolvePath = require("path").resolve;
 const log = require("../../../tools/log.js");
+const createMaxproRouter = require("../../WAD-MIO-MAXPro-645/routes/index.js");
 
 router.all("/:id/*", (req, res, next) => {
   let trace = 0,
@@ -15,8 +16,26 @@ router.all("/:id/*", (req, res, next) => {
   req.dev = req.entity.devicesManager.getDevice(req.params.id);
   if (!req.dev) {
     res.send(`Device ${req.params.id} not defined !!`);
+    return;
   }
   next();
+});
+
+router.use("/:id", (req, res, next) => {
+  const device = req.dev || req.entity.devicesManager.getDevice(req.params.id);
+  if (!device || !device.regs) {
+    next();
+    return;
+  }
+  const url = req.url;
+  const prefix = "/" + req.params.id;
+  if (url === prefix || url.startsWith(prefix + "/")) {
+    req.url = url.slice(prefix.length) || "/";
+  }
+  createMaxproRouter(device)(req, res, (error) => {
+    req.url = url;
+    next(error);
+  });
 });
 
 router.post("/:id/getState", (req, res, next) => {

@@ -1,598 +1,380 @@
-/* -------------- драйвер приладу WAD-MIO-MAXPro-645
+const ClassDriverGeneral = require("../classDeviceGeneral/Driver/ClassDriverGeneral");
+const { percent } = require("../../config.js").units;
+const log = require("../../tools/log.js");
+const gLn = "WAD-MIO-MAXPro-645_driver::";
+/** 1 — трасування формування запиту і розбору відповіді кожного регістра */
+let gTrace = 0;
 
-  function getReg(iface,id,regName,cb) - (err,data) где data -  массив объектов
-                cb (err,
-                    data:[{
-                        regName:
-                        value:,
-                        note:,
-                        req: буфер запроса,
-                        buf: буффер ответа ,
-                        timestamp:},...],
-                        )
-  function setReg(iface,id,regName,value,cb) - (err,data) где data -  объект
+const emptyUnits = { ua: ``, en: ``, ru: `` };
 
-  function has(regName) - повертає true, якщо є такий регістр
+/**
+ * Throws an error indicating that the specified register is read-only.
+ *
+ * @param {Object} env - The environment object containing register details (env=this).
+ * @param {string} env.id - The identifier of the register.
+ * @return {{err:Error,data:null}}
+ */
+let readOnly = function (env) {
+  let err = new Error(`Register "${env.id}" is readonly !`);
+  return { err, data: null };
+};
 
-  iface - интерфейс, который имеет функцию
-    send (req,cb),
-    req={
-          id-адрес ведомого устройства
-          FC-функция
-          addr-адрес стартового регистра,
-          data - данные
-          timeout - таймаут
-      }, cb (err,
-             data:[{
-                regName:
-                value:,
-                note:,
-                req: буфер запроса,
-                buf: буффер ответа ,
-                timestamp:},...],
-                )
-*/
-// const WAD_MIO = require("../../rs485/RS485_v200.js");
-const log = require("../../tools/log");
-const parseBuf = require("../../tools/parseBuf");
-
-const ln = "WAD-NIO-MAXPro-645::driver::";
-const timeout = 1000; //таймаут запроса
-
-const regs = new Map(); //список регистров прибора
-
-regs.set(
-  "SN", // - серійний номер
-  {
-    // addr: 0x0003,
-    addr: 0x0002,
-    _get: function () {
-      return {
-        data: {
-          FC: 3,
-          addr: this.addr,
-          data: 1,
-          // data: 2,
-          note: `Зчитування серійного номеру приладу`,
-        },
-        err: null,
-      };
+/** Запит FC3 на вказану кількість регістрів */
+const _getFC3 = function (env, count = 1) {
+  return {
+    data: {
+      FC: 3,
+      addr: env.addr,
+      data: count,
     },
-    get_: (buf) => {
-      let note = "Серійний номер приладу";
-      console.log(buf);
-      let data = buf.readUInt32BE(0);
-      let err = null;
-      return {
-        data: { value: data, note: note },
-        err: err,
-      };
-    },
-    _set: function (data) {
-      return {
-        data: null,
-        err: "_Set: Регістр 0x0002 [SN] - тільки для читання",
-      };
-    },
-    set_: function (buf) {
-      //т.к. ответ будет эхо запроса, то возвращаем в дата Value
-      return this._set();
-    },
-  }
-); ///regs.set("SN"
+    err: null,
+  };
+};
 
-regs.set("AI", {
-  // - аналоговий вхід
-  addr: 0x400b,
-  _get: function () {
-    return {
-      data: {
-        FC: 3,
-        addr: this.addr,
-        data: 2,
-        note: "Зчитування значення аналогового входу",
-      },
-      err: null,
-    };
-  },
-  get_: (buf) => {
-    let note = "Поточне значення аналогового входу.";
-    // let data = 16/0xffff*buf.readUInt16BE(0)+4; // перерахунок значення в діапазон 4-20 мА
-    let data = (100 / 0xffff) * buf.readUInt16BE(0); // перерахунок значення в діапазон 0-100 %
-    let err = null;
-    if (!data) {
-      err =
-        "_get: Не можу перетворити буфер:[" +
-        buf.toString("hex") +
-        "] в число.";
-    }
-    return {
-      data: { value: data, note: note },
-      err: err,
-    };
-  },
-  _set: function () {
-    return {
-      data: null,
-      err: "_Set: Регістр 0x400B [AI] - тільки для читання",
-    };
-  },
-  set_: function () {
-    //т.к. ответ будет эхо запроса, то возвращаем в дата Value
-    return this._set();
-  },
-}); ///regs.set("AI"
-
-regs.set("DI", {
-  // - дискретний вхід
-  addr: 0x4012,
-  _get: function () {
-    return {
-      data: {
-        FC: 3,
-        addr: this.addr,
-        data: 2,
-        note: "Зчитування значення дискретного входу",
-      },
-      err: null,
-    };
-  },
-  get_: (buf) => {
-    let note = "Поточне значення дискретного входу.";
-    let data = !buf.readUInt16BE(0);
-    let err = null;
-    if (!data) {
-      err =
-        "_get: Не можу перетворити буфер:[" +
-        buf.toString("hex") +
-        "] в число.";
-    }
-    return {
-      data: { value: data, note: note },
-      err: err,
-    };
-  },
-  _set: function () {
-    return {
-      data: null,
-      err: "_Set: Регістр 0x4012 [DI] - тільки для читання",
-    };
-  },
-  set_: function () {
-    //т.к. ответ будет эхо запроса, то возвращаем в дата Value
-    return this._set();
-  },
-}); ///regs.set("DI"
-
-regs.set("AO", {
-  addr: 0x400f,
-  _get: function () {
-    return {
-      data: {
-        FC: 0x03,
-        addr: this.addr,
-        data: 2,
-        note: "Зчитування значення аналогового виходу",
-      },
-      err: null,
-    };
-  },
-  get_: (buf) => {
-    let note = "Поточне значення аналогового виходу.";
-    // let value = 16/0xffff*buf.readUInt16BE(0)+4; // перерахунок значення в діапазон 4-20 мА
-    let value = (100 / 0xffff) * buf.readUInt16BE(0); // перерахунок значення в діапазон 0-100 %
-    let err = null;
-    if (!value) {
-      err =
-        "_get: Не можу перетворити буфер:[" +
-        buf.toString("hex") +
-        "] в число.";
-    }
-    return {
-      data: { value: value, note: note },
-      err: err,
-    };
-  },
-  _set: function (newValue) {
-    if (newValue > 100) {
-      err = `${ln}Значення ${newValue} поза межею 100%.`;
-      return {
-        data: {
-          FC: 0x10,
-          addr: this.addr,
-          data: null,
-        },
-        err: err,
-      };
-    }
-    newValue = parseInt(newValue);
-    let buf1 = Buffer.from([0x00, 0x01, 0x02]);
-    let buf2 = Buffer.allocUnsafe(2);
-    buf2.writeUInt16BE(parseInt((0xffff * newValue) / 100), 0);
-    let totalLength = buf1.length + buf2.length;
-    let val = Buffer.concat([buf1, buf2], totalLength);
-    let err = null;
-    if (val === null) {
-      err = ln + "Не можу перетворити в буфер " + newValue;
-    }
-    return {
-      data: {
-        FC: 0x10,
-        addr: this.addr,
-        data: val,
-      },
-      err: err,
-    };
-  },
-  set_: function (buf) {
-    //т.к. ответ будет эхо запроса, то возвращаем в дата Value
-    return this._get(buf);
-  },
-}); ///regs.set("AO")
-
-regs.set("DO", {
-  addr: 0x4014,
-  _get: function () {
-    return {
-      data: {
-        FC: 0x03,
-        addr: this.addr,
-        data: 2,
-        note: "Зчитування значення дискретного виходу",
-      },
-      err: null,
-    };
-  },
-  get_: (buf) => {
-    let note = "Поточне значення дискретного виходу.";
-
-    let data = buf.readUInt16BE(0);
-    //log("w", ln, "driver::get_(", parseBuf(buf), "):: data=", data);
-    let err = null;
-    if (!data) {
-      err =
-        "_get: Не можу перетворити буфер:[" +
-        buf.toString("hex") +
-        "] в число.";
-    }
-    return {
-      data: { value: data, note: note },
-      err: err,
-    };
-  },
-  _set: function (newState) {
-    let buf = null;
-    if (newState) {
-      // buf = Buffer.from([0x00, 0x01, 0x02, 0x00, 0x01]); // DO 1
-      buf = Buffer.from([0x00, 0x01, 0x02, 0x00, 0x01]); // DO 1
-    } else {
-      // buf = Buffer.from([0x00, 0x01, 0x02, 0x52, 0xf1]); // DO 0
-      buf = Buffer.from([0x00, 0x01, 0x02, 0x00, 0x00]); // DO 0
-    }
-    let err = null;
-    if (buf === null) {
-      err = ln + "Не можу перетворити в буфер " + newValue;
-    }
-    return {
-      data: {
-        FC: 0x10,
-        addr: this.addr,
-        data: buf,
-      },
-      err: err,
-    };
-  },
-  set_: function (buf) {
-    //т.к. ответ будет эхо запроса, то возвращаем в дата Value
-    return this._get(buf);
-  },
-}); ///regs.set("DO")
-
-function has(regName) {
-  return regs.has(regName);
+/** Перетворює uint16 [0..65535] у відсотки 0..100 */
+function rawToPercent(raw) {
+  return (100 / 0xffff) * raw;
 }
 
-// -------------------------- setReg callback ---------------------------
-/** Функція зчитування регістру з приладу
- * @param iface {module} -  налаштований та підготовлений об'єкт, який займається взаємодією з фізичними приладами має містити функції send = addTask (див RS485_v200.js)
- * @param id {integer} - адрес приладу в iface
- * @param regName {String} - назва регистру, як визначено в regs
- * @returns cb {callback} (err,data), де data = Array [{regName,value,note,timestamp},...]
- */
+/** Перетворює відсотки 0..100 у uint16 [0..65535] */
+function percentToRaw(value) {
+  return parseInt((0xffff * value) / 100);
+}
 
-function getReg(iface, id, regName, cb) {
-  let trace = 0;
-  regName = regName.trim();
-  let modul = ln + "getReg(id=" + id + ":regName=" + regName + "):";
-  trace ? log(3, modul) : null;
-  if (has(regName)) {
-    let reg = regs.get(regName); //получаем описание регистра
-    let res = { regName: regName, value: null }; //объект ответа
-    let req; //объект запроса
-    let { data, err } = reg._get();
-    if (data) {
-      req = data;
-      req["timeout"] = timeout;
-      req["id"] = id;
-      res["req"] = req;
-      trace ? log(2, modul, "req=", req) : null;
-      iface.send(req, function (err, buf) {
-        res["timestamp"] = new Date(); //отметка времени
-        res["buf"] = buf;
-        trace ? log(2, modul, "buf=", buf) : null;
-        if (err) {
-          log(0, modul, "err=", err);
-          return cb(err, [res]);
-        }
-        let { data, error } = reg.get_(buf);
-        if (!error) {
-          res["value"] = data.value;
-          res["note"] = data.note;
-          return cb(null, [res]);
-        } else {
-          return cb(error, [res]);
-        }
-      });
-    }
-  } else cb(new Error(modul + "Не знайдено регістра:" + regName), null);
-} //getReg
+function requireBuffer(buf, minLen, ln) {
+  if (!Buffer.isBuffer(buf) || buf.length < minLen) {
+    return new Error(
+      ln +
+        `Invalid buffer length=${buf && buf.length}, expected at least ${minLen}`,
+    );
+  }
+  return null;
+}
 
-/** Промісифікована функція getReg() - див. її опис
- * @prop {Object} props - об'єкт з даними, що потрібні асинхронній функції {iface,id,regName}
- * @returns {Ppomise}
- */
-function getRegPromise(props) {
-  let trace = 0,
-    ln =
-      "WAD-MIO_MAXPro-645/driver.js/getRegPromise(" +
-      props.id +
-      "-" +
-      props.regName +
-      ")::";
-  trace ? log(1, ln) : null;
-  return new Promise(function (resolve, reject) {
-    trace ? log(1, ln + "in Promise") : null;
+// ---------- driver creation ------------
+
+let driver = new ClassDriverGeneral({
+  id: "WAD-MIO-MAXPro-645_driver",
+  header: {
+    ua: `WAD-MIO-MAXPro-645_driver`,
+    en: `WAD-MIO-MAXPro-645_driver`,
+    ru: `WAD-MIO-MAXPro-645_driver`,
+  },
+  comment: {
+    ua: `Модуль вводу-виводу MAXPro-645`,
+    en: `MAXPro-645 I/O module`,
+    ru: `Модуль ввода-вывода MAXPro-645`,
+  },
+  timeout: 1000,
+});
+
+// ------------ SN ---------
+// Системна карта: доступ лише до двох регістрів, адреса парна. SN — uint32 з 0x0002.
+driver.addRegister({
+  id: "SN",
+  addr: 0x0002,
+  header: {
+    ua: `Серійний номер`,
+    en: `Serial number`,
+    ru: `Серийный номер`,
+  },
+  note: `Serial number`,
+  units: emptyUnits,
+  _get: function () {
+    let trace = gTrace,
+      ln = this.id + `::_get()::`;
+    let req = _getFC3(this, 2);
     if (trace) {
-      log("i", ln, `props=`);
-      console.dir(props);
+      console.log(ln + `req=`);
+      console.dir(req, { depth: 1 });
     }
-    // trace ? log(1, ln,"props=", props) : null;
-
-    getReg(props.iface, props.id, props.regName, (err, data) => {
-      let trace = 0;
-      if (trace && err) {
-        console.log(ln, "err=");
-        console.dir(err);
-      }
-      if (trace && data) {
-        console.log(ln, "data=");
-        console.dir(data);
-      }
-      if (err) {
-        reject(err);
-        return;
-        //функция;
-      }
-      resolve(data);
-      return;
-    });
-  });
-}
-
-// -------------------------- setReg callback ---------------------------
-/** Функція запису регістру в прилад
- * @param iface {module} -  налаштований та підготовлений об'єкт, який займається взаємодією з фізичними приладами має містити функції send = addTask (див RS485_v200.js)
- * @param id {integer} - адрес приладу в iface
- * @param regName {String} - назва регистру, як визначено в regs
- * @param value {integer} - валідне значення, що потрібно записати
- * @returns cb {callback} (err,data), де data = {regName,value,note,timestamp}
- */
-
-function setReg(iface, id, regName, value, cb) {
-  // функция осуществляет запись регистра по Modbus,
-  // затем считывание этого же регистра по Modbus
-  // и возвращает такой же объект как и getReg
-  let trace = 0;
-  let modul =
-    ln + "setReg(id=" + id + ":regName=" + regName + ":value=" + value + "):";
-  regName = regName.trim();
-  if (has(regName)) {
-    let reg = regs.get(regName); //получаем описание регистра
-    trace ? log(2, modul, "started") : null;
-    let res = {
-      regName: regName,
-      value: null,
-      note: "",
-      timestamp: new Date(),
-    }; //объект ответа
-    let req; //объект запроса
-    let { data, err } = reg._set(value);
-    if (!err) {
-      req = data;
-      req["timeout"] = timeout;
-      req["id"] = id;
-      trace ? log(2, modul, "after (_set) req=", req, "err=", err) : null;
-      res["req"] = req;
-      iface.send(req, function (err, buf) {
-        res["timestamp"] = new Date(); //отметка времени
-        if (err) {
-          trace
-            ? log(
-                0,
-                modul,
-                "error in (send) err=",
-                err.message,
-                "; code=",
-                err.code
-              )
-            : null;
-          //res['note']=err.msg;
-          return cb(err, res);
-        }
-        trace ? log(2, modul, "received buf=", buf) : null;
-        res["buf"] = buf;
-        let { data, error } = reg.set_(buf);
-        trace ? log(2, modul, "after (set_) data=", data, " err=", err) : null;
-        if (!error) {
-          res["value"] = value; // для фунцкції fc=0x10 повертається не ехо запиту, а кількість встановлених байт
-          // , тому якщо немає помилки - повертаємо значення з запиту
-          res["note"] = data.note;
-          //  return cb(null,data);
-          //)//getReg
-          //res['value']=data;
-          //res['note']=data.note;
-          trace ? log(2, modul, "res=", res) : null;
-          return cb(null, res);
-        } else {
-          return cb(error, res);
-        }
-      });
-    } else {
-      let caption = "Error _set() ";
-      log(0, modul, caption, err, data);
-      return cb(err, res);
+    return req;
+  },
+  get_: function (arg) {
+    let trace = gTrace,
+      ln = gLn + this.id + `::get_::`;
+    let err = requireBuffer(arg, 4, ln);
+    if (err) {
+      return { err, data: null };
     }
-  } else {
-    let caption =
-      "Вказаний регістр відсутній в списку регістрів приладу:" + regName;
-    log(0, modul, caption);
-    return cb(new Error(caption), res);
+    let value = arg.readUInt32BE(0);
+    let res = { err: null, data: { value, note: this.note } };
+    if (trace) {
+      log("i", ln, `value=${value}`);
+    }
+    return res;
+  },
+  _set: function () {
+    return readOnly(this);
+  },
+  set_: function () {
+    return readOnly(this);
+  },
+}); // addRegister(SN)
+
+// ------------ AI ---------
+// Карта результатів цього виробу: AI ui16 = 0x400B
+driver.addRegister({
+  id: "AI",
+  addr: 0x400b,
+  header: {
+    ua: `Аналоговий вхід`,
+    en: `Analog input`,
+    ru: `Аналоговый вход`,
+  },
+  note: `Analog input`,
+  units: percent,
+  _get: function () {
+    let trace = gTrace,
+      ln = this.id + `::_get()::`;
+    let req = _getFC3(this, 1);
+    if (trace) {
+      console.log(ln + `req=`);
+      console.dir(req, { depth: 1 });
+    }
+    return req;
+  },
+  get_: function (arg) {
+    let trace = gTrace,
+      ln = gLn + this.id + `::get_::`;
+    let err = requireBuffer(arg, 2, ln);
+    if (err) {
+      return { err, data: null };
+    }
+    let value = rawToPercent(arg.readUInt16BE(0));
+    let res = { err: null, data: { value, note: this.note } };
+    if (trace) {
+      log("i", ln, `value=${value}`);
+    }
+    return res;
+  },
+  _set: function () {
+    return readOnly(this);
+  },
+  set_: function () {
+    return readOnly(this);
+  },
+}); // addRegister(AI)
+
+// ------------ DI ---------
+// Карта результатів цього виробу: DIO 1 = 0x4012. 0 — погашено, 1 — увімкнено.
+driver.addRegister({
+  id: "DI",
+  addr: 0x4012,
+  header: {
+    ua: `Дискретний вхід`,
+    en: `Digital input`,
+    ru: `Дискретный вход`,
+  },
+  note: `Digital input`,
+  units: emptyUnits,
+  _get: function () {
+    let trace = gTrace,
+      ln = this.id + `::_get()::`;
+    let req = _getFC3(this, 1);
+    if (trace) {
+      console.log(ln + `req=`);
+      console.dir(req, { depth: 1 });
+    }
+    return req;
+  },
+  get_: function (arg) {
+    let trace = gTrace,
+      ln = gLn + this.id + `::get_::`;
+    let err = requireBuffer(arg, 2, ln);
+    if (err) {
+      return { err, data: null };
+    }
+    let raw = arg.readUInt16BE(0);
+    let value = raw ? 1 : 0;
+    let res = { err: null, data: { value, note: this.note } };
+    if (trace) {
+      log("i", ln, `raw=${raw}; value=${value}`);
+    }
+    return res;
+  },
+  _set: function () {
+    return readOnly(this);
+  },
+  set_: function () {
+    return readOnly(this);
+  },
+}); // addRegister(DI)
+
+// ------------ AO ---------
+// Карта результатів цього виробу: AO ui16 = 0x400F
+driver.addRegister({
+  id: "AO",
+  addr: 0x400f,
+  header: {
+    ua: `Аналоговий вихід`,
+    en: `Analog output`,
+    ru: `Аналоговый выход`,
+  },
+  note: `Analog output`,
+  units: percent,
+  _get: function () {
+    let trace = gTrace,
+      ln = this.id + `::_get()::`;
+    let req = _getFC3(this, 1);
+    if (trace) {
+      console.log(ln + `req=`);
+      console.dir(req, { depth: 1 });
+    }
+    return req;
+  },
+  get_: function (arg) {
+    let trace = gTrace,
+      ln = gLn + this.id + `::get_::`;
+    let err = requireBuffer(arg, 2, ln);
+    if (err) {
+      return { err, data: null };
+    }
+    let value = rawToPercent(arg.readUInt16BE(0));
+    let res = { err: null, data: { value, note: this.note } };
+    if (trace) {
+      log("i", ln, `value=${value}`);
+    }
+    return res;
+  },
+  _set: function (arg) {
+    let trace = gTrace,
+      ln = this.id + `::_set(${arg})::`;
+    let value = Number(arg);
+    if (!Number.isFinite(value) || value < 0 || value > 100) {
+      let err = new RangeError(
+        ln + `Invalid value=${arg} for AO register! Should be 0..100`,
+      );
+      return { err, data: null };
+    }
+    let data = {
+      addr: this.addr,
+      FC: 6,
+      data: percentToRaw(value),
+    };
+    if (trace) {
+      console.log(ln + `data=`);
+      console.dir(data, { depth: 1 });
+    }
+    return { err: null, data };
+  },
+  set_: function (arg) {
+    let ln = gLn + this.id + `::set_::`;
+    let err = requireBuffer(arg, 2, ln);
+    if (err) {
+      return { err, data: null };
+    }
+    let value = rawToPercent(arg.readUInt16BE(0));
+    return { err: null, data: { value, note: this.note } };
+  },
+}); // addRegister(AO)
+
+// ------------ DO ---------
+// Карта результатів цього виробу: DIO 3 = 0x4014
+driver.addRegister({
+  id: "DO",
+  addr: 0x4014,
+  header: {
+    ua: `Дискретний вихід`,
+    en: `Digital output`,
+    ru: `Дискретный выход`,
+  },
+  note: `Digital output`,
+  units: emptyUnits,
+  _get: function () {
+    let trace = gTrace,
+      ln = this.id + `::_get()::`;
+    let req = _getFC3(this, 1);
+    if (trace) {
+      console.log(ln + `req=`);
+      console.dir(req, { depth: 1 });
+    }
+    return req;
+  },
+  get_: function (arg) {
+    let trace = gTrace,
+      ln = gLn + this.id + `::get_::`;
+    let err = requireBuffer(arg, 2, ln);
+    if (err) {
+      return { err, data: null };
+    }
+    let value = arg.readUInt16BE(0) ? 1 : 0;
+    let res = { err: null, data: { value, note: this.note } };
+    if (trace) {
+      log("i", ln, `value=${value}`);
+    }
+    return res;
+  },
+  _set: function (arg) {
+    let trace = gTrace,
+      ln = this.id + `::_set(${arg})::`;
+    if (arg != 0 && arg != 1) {
+      let err = new RangeError(
+        ln + `Invalid value=${arg} for DO register! Should be 0 or 1`,
+      );
+      return { err, data: null };
+    }
+    let data = {
+      addr: this.addr,
+      FC: 6,
+      data: arg ? 1 : 0,
+    };
+    if (trace) {
+      console.log(ln + `data=`);
+      console.dir(data, { depth: 1 });
+    }
+    return { err: null, data };
+  },
+  set_: function (arg) {
+    let ln = gLn + this.id + `::set_::`;
+    let err = requireBuffer(arg, 2, ln);
+    if (err) {
+      return { err, data: null };
+    }
+    let value = arg.readUInt16BE(0) ? 1 : 0;
+    return { err: null, data: { value, note: this.note } };
+  },
+}); // addRegister(DO)
+
+// Старий менеджер викликає getRegPromise/setRegPromise без прив'язки this
+// і передає адресу приладу в полі id.
+function withDevAddr(props) {
+  if (!props) return props;
+  if (props.devAddr == null && props.id != null) {
+    return { ...props, devAddr: props.id };
   }
-} // setReg
-
-/** Промісифікована функція setReg() - див. її опис
- * @prop {Object} props - об'єкт з даними, що потрібні асинхронній функції {iface,id,regName,value}
- * @returns {Ppomise}
- */
-
-function setRegPromise(props) {
-  return new Promise(function (resolve, reject) {
-    setReg(props.iface, props.id, props.regName, props.value, (err, data) => {
-      if (err) {
-        reject(err);
-        return;
-      }
-      resolve(data);
-      return;
-    });
-  });
+  return props;
 }
 
-module.exports.setReg = setReg;
-module.exports.setRegPromise = setRegPromise;
-module.exports.getReg = getReg;
-module.exports.getRegPromise = getRegPromise;
-module.exports.has = has;
+function attachTimestamp(data) {
+  let ts = (data && data.timestamp) || new Date();
+  if (Array.isArray(data)) {
+    data.timestamp = ts;
+    for (let i = 0; i < data.length; i++) {
+      if (data[i] && data[i].timestamp == null) {
+        data[i].timestamp = ts;
+      }
+    }
+  } else if (data && data.timestamp == null) {
+    data.timestamp = ts;
+  }
+  return data;
+}
+
+let getRegPromise = driver.getRegPromise.bind(driver);
+let setRegPromise = driver.setRegPromise.bind(driver);
+driver.getReg = driver.getReg.bind(driver);
+driver.setReg = driver.setReg.bind(driver);
+driver.has = driver.has.bind(driver);
+driver.getRegPromise = function (props) {
+  return getRegPromise(withDevAddr(props)).then(attachTimestamp);
+};
+driver.setRegPromise = function (props) {
+  return setRegPromise(withDevAddr(props)).then(attachTimestamp);
+};
+
+module.exports = driver;
 
 if (!module.parent) {
-  //const iface = require("../../rs485/RS485_v200.js");
-  /*
-      console.log("----------------------- \n Device's drivers = ");
-      console.log("_get:");
-      console.log(regs.get("state")._get());
-      console.log("get_:");
-      console.log(regs.get("state").get_(new Buffer([0x00,0x47])));// 71
-      console.log("_set:");
-      console.log(regs.get("state")._set(7));//
-      console.log("set_:");
-      console.log(regs.get("state").set_(new Buffer([0x00,0x07])));// 1500
-      */
-  /*// -------------- state --------------
-      getReg(iface,1,"state",(err,data) =>{
-        log("---> in getReg \n",data)
-      })
-      setReg(iface,1,"state",17,(err,data) =>{
-              log("---> in setReg \n",data)
-      })
-      getReg(iface,1,"state",(err,data) =>{
-        log("---> in getReg \n",data)
-      })
-      getReg(iface,1,"state",(err,data) =>{
-        log("---> in getReg \n",data)
-      })
-      */
-  // ------------  T ---------------------
-  /*getReg(iface,1,"T",(err,data) =>{
-        log("---> getReg T: \n",data)
-      })*/
-
-  /*setReg(iface,1,"REG",5,(err,data) =>{
-        if (err) {log(0,"set REG=5:","err=",err.message,"; code=",err.code)};
-        log("---> setReg REG: \n",data)
-      })
-      setReg(iface,1,"REG",3,(err,data) =>{
-        if (err) {log(0,"set REG=3:","err=",err.message,"; code=",err.code)};
-        log("---> setReg REG: \n",data)
-      })*/
-
-  /*setReg(iface,1,"tT",450,(err,data) =>{
-        let caption="set tT=450C >> "
-        if (err) {log(0,caption,"err=",err.message,"; code=",err.code)};
-        log(caption,data)
-      })*/
-
-  // setReg(iface, 1, "H", 11, (err, data) => {
-  //   let caption = "set H=180 minutes >> ";
-  //   if (err) {
-  //     log(0, caption, "err=", err.message, "; code=", err.code);
-  //   }
-  //   log(caption, data);
-  // });
-  // setReg(iface, 1, "Y", 11 * 60 + 11, (err, data) => {
-  //   let caption = "set Y=11:11  >> ";
-  //   if (err) {
-  //     log(0, caption, "err=", err.message, "; code=", err.code);
-  //   }
-  //   log(caption, data);
-  // });
-
-  /*  setInterval(()=>{
-        log (2,(new Date()).toTimeString());
-
-        getReg(iface,1,"T",(err,data) =>{
-          log(data[0].note,"=",data[0].value,"*C");
-        });
-        getReg(iface,1,"timer",(err,data) =>{
-          log(data[0].note,"=",data[0].value,"минут");
-        });
-        getReg(iface,1,"REG",(err,data) =>{
-          log(data[0].note,"=",data[0].value);
-        });
-        getReg(iface,1,"tT",(err,data) =>{
-          log(data[0].note,"=",data[0].value);
-        });
-
-        getReg(iface,1,"H",(err,data) =>{
-          //log(2,data);
-          log(data[0].note,"=",data[0].value);
-        });
-        getReg(iface,1,"Y",(err,data) =>{
-          //log(2,data);
-          log(data[0].note,"=",data[0].value);
-        });
-        getReg(iface,1,"o",(err,data) =>{
-          //log(2,data);
-          log(data[0].note,"=",data[0].value);
-        });
-        getReg(iface,1,"ti",(err,data) =>{
-          //log(2,data);
-          log(data[0].note,"=",data[0].value);
-        });
-        getReg(iface,1,"td",(err,data) =>{
-          //log(2,data);
-          log(data[0].note,"=",data[0].value);
-        });
-        getReg(iface,1,"u",(err,data) =>{
-          //log(2,data);
-          log(data[0].note,"=",data[0].value);
-        });
-      }, 5000)
-*/
-
-  console.log("----------------------- \n regs.keys = ");
-  for (let key of regs.keys()) {
-    log("i", key); //+ " -> "
-  }
-  console.log("----------------------- \n regs = ");
-  console.dir(regs, { depth: 4 });
+  driver.printRegsDescription();
 }

@@ -1,7 +1,7 @@
 const clone = require("clone");
 const ClassGeneral = require("../../../ClassGeneral");
 const { Dir } = require("fs");
-const types = new Set(["text", "number", "timer", "boolean"]);
+const types = new Set(["text", "number", "timer", "boolean", "lamp", "switch"]);
 const log = require("../../../tools/log");
 
 module.exports = class ClassDevManagerRegGeneral extends ClassGeneral {
@@ -9,7 +9,7 @@ module.exports = class ClassDevManagerRegGeneral extends ClassGeneral {
    * @constructor
    * @param {Object} props
    * @param {String} props.units - одиниці виміру
-   * @param {String} props.type="text" - тип значення регістру (для побудови HTML) Можливі значення: ["text", "number", "timer", "boolean"]
+   * @param {String} props.type="text" - тип значення регістру (для побудови HTML) Можливі значення: ["text", "number", "timer", "boolean", "lamp", "switch"]
    * @param {Number} props.obsolescence=30, сек, період за який дані застаріють
    * @param {Number} props.min - тільки для type= "number" | "timer"
    * @param {Number} props.max - тільки для type= "number" | "timer"
@@ -34,8 +34,13 @@ module.exports = class ClassDevManagerRegGeneral extends ClassGeneral {
       throw new Error(`Invalid type of register! this.type=${this.type}`);
     }
 
-    // для регістрів з типами number
-    if (this.type == "number" || this.type == "timer") {
+    // для регістрів з числовим діапазоном
+    if (
+      this.type == "number" ||
+      this.type == "timer" ||
+      this.type == "lamp" ||
+      this.type == "switch"
+    ) {
       this.min = props.min;
       this.max = props.max;
     }

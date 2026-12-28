@@ -2,6 +2,12 @@ import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import path from "path"; // Може знадобитися для resolution.alias
 import fs from "fs"; // Для роботи з файловою системою, якщо потрібно
+import { createRequire } from "module";
+
+const require = createRequire(import.meta.url);
+const maxproPreview =
+  process.env.VITE_APP_ROOT &&
+  process.env.VITE_APP_ROOT.includes("WAD-MIO-MAXPro-645");
 let trace = 1,
   ln = __filename + "::";
 // *** НОВИЙ КОД: Визначення кореневої директорії для розробки ***
@@ -21,6 +27,11 @@ const vueEntryPoints = {
     "./devices/OWEN_MB110-8A/vue",
     "main.js"
   ),
+  device_maxpro: path.resolve(
+    __dirname,
+    "./devices/WAD-MIO-MAXPro-645/views",
+    "main.js"
+  ),
   UserConfirmationStep: path.resolve(
     __dirname,
     "./controllers/UserConfirmationStep/vue",
@@ -36,7 +47,27 @@ if (trace) {
 export default defineConfig(
   ({ command }) => {
     const config = {
-      plugins: [vue()],
+      plugins: [
+        vue(),
+        maxproPreview
+          ? {
+              name: "maxpro-preview",
+              configureServer(server) {
+                const { createPreviewApp } = require(
+                  "./devices/WAD-MIO-MAXPro-645/views/devServer.js",
+                );
+                const app = createPreviewApp();
+                server.middlewares.use((req, res, next) => {
+                  if (!req.url || !req.url.startsWith("/entity/devices/")) {
+                    next();
+                    return;
+                  }
+                  app(req, res, next);
+                });
+              },
+            }
+          : null,
+      ].filter(Boolean),
 
       publicDir: path.resolve(__dirname, "public"), // Папка для статичних ресурсів
       resolve: {
@@ -58,12 +89,15 @@ export default defineConfig(
       server: {
         // Якщо потрібен проксі, його можна додати тут
         proxy: {
-          "/entity": {
-            target: "http://localhost:3033",
-            changeOrigin: true,
-            secure: false,
-            // rewrite: (path) => path.replace(/^\/api/, ""),
-          },
+          ...(maxproPreview
+            ? {}
+            : {
+                "/entity": {
+                  target: "http://localhost:3033",
+                  changeOrigin: true,
+                  secure: false,
+                },
+              }),
           "/process": {
             target: "http://127.0.0.1:3044",
             changeOrigin: true,

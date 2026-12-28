@@ -2,7 +2,7 @@ const config = {};
 
 // включает/выключает  эмуляцию обмена по RS485
 
-config.emulateDevices = 0;
+config.emulateDevices = 1;
 config.emulateRS485 = config.emulateDevices; // для сумісності
 // режим розробки
 // якщо встановлено в true - використовується менший час затримок, таймаутів і періодів опитування

@@ -6,12 +6,12 @@ const classEntityFurnace = require("../../entities/general/ClassEntityFurnace.js
 const dummy = require("../../tools/dummy.js").dummyPromise;
 const log = require("../../tools/log.js");
 const ClassThermalTaskSimple = require("../../controllers/thermoController/ClassTaskThermal/ClassTaskThermalSimple.js");
-const beforeProgramSet = require("../../devices/OWEN_TRM251/TRM251_StepsMan_befProgCreated.js");
-const ClassStep_TRM251_Thermal = require("../../devices/OWEN_TRM251/ClassStep_TRM251_Thermal.js");
-const ClassStep_TRM251_goToPrSt = require("../../devices/OWEN_TRM251/ClassStep_TRM251_goToPrSt.js");
-const ClassStep_TRM251_ProgLoadToDev = require("../../devices/OWEN_TRM251/ClassStep_TRM251_ProgLoadToDev.js");
-const ClassStep_TRM251_Start = require("../../devices/OWEN_TRM251/ClassStep_TRM251_Start.js");
-const ClassStep_TRM251_Stop = require("../../devices/OWEN_TRM251/ClassStep_TRM251_Stop.js");
+// const beforeProgramSet = require("../../devices/OWEN_TRM251/TRM251_StepsMan_befProgCreated.js");
+// const ClassStep_TRM251_Thermal = require("../../devices/OWEN_TRM251/ClassStep_TRM251_Thermal.js");
+// const ClassStep_TRM251_goToPrSt = require("../../devices/OWEN_TRM251/ClassStep_TRM251_goToPrSt.js");
+// const ClassStep_TRM251_ProgLoadToDev = require("../../devices/OWEN_TRM251/ClassStep_TRM251_ProgLoadToDev.js");
+// const ClassStep_TRM251_Start = require("../../devices/OWEN_TRM251/ClassStep_TRM251_Start.js");
+// const ClassStep_TRM251_Stop = require("../../devices/OWEN_TRM251/ClassStep_TRM251_Stop.js");
 let trace = 0,
   gln = __filename + "::";
 
@@ -56,52 +56,52 @@ const ifaceW2 = require("../../conf_iface.js").w2;
 // ----------------------------- прилади -----------------
 // --- менеджери
 // const TRP08 = require("../../devices/trp08/manager.js");
-const TRM251 = require("../../devices/OWEN_TRM251/manager.js");
+// const TRM251 = require("../../devices/OWEN_TRM251/manager.js");
+const MaxPRO_645 = require("../../devices/WAD-MIO-MAXPro-645/manager.js");
 // --- створюємо та реєструємо прилад №1 - той що стоїть в печі
 // let furnace = new TRP08(ifaceW2, 1, { id: "furnace", addT: 0 });
-let furnace = new TRM251({ iface: ifaceW2, addr: 16, id: "furnace", addT: 0 });
-
-entity.devicesManager.addDevice(furnace.id, furnace);
+// let furnace = new TRM251({ iface: ifaceW2, addr: 16, id: "furnace", addT: 0 });
+// entity.devicesManager.addDevice(furnace.id, furnace);
 
 // Кроки TRM-251 збираються з активної програми перед першим setProgram.
-entity.stepsManager.beforeProgramCreated = function ({ program }) {
-  return beforeProgramSet(program).map((item, index) => {
-    if (index === 0) return item;
-    return { ...item, device: furnace, maxT: props.maxT };
-  });
-};
-entity.stepsManager.addStepType(
-  ClassStep_TRM251_Thermal.type,
-  ClassStep_TRM251_Thermal,
-  furnace,
-);
-entity.stepsManager.addStepType(
-  ClassStep_TRM251_goToPrSt.type,
-  ClassStep_TRM251_goToPrSt,
-  furnace,
-);
-entity.stepsManager.addStepType(
-  ClassStep_TRM251_ProgLoadToDev.type,
-  ClassStep_TRM251_ProgLoadToDev,
-  furnace,
-);
-entity.stepsManager.addStepType(
-  ClassStep_TRM251_Start.type,
-  ClassStep_TRM251_Start,
-  furnace,
-);
-entity.stepsManager.addStepType(
-  ClassStep_TRM251_Stop.type,
-  ClassStep_TRM251_Stop,
-  furnace,
-);
+// entity.stepsManager.beforeProgramCreated = function ({ program }) {
+//   return beforeProgramSet(program).map((item, index) => {
+//     if (index === 0) return item;
+//     return { ...item, device: furnace, maxT: props.maxT };
+//   });
+// };
+// entity.stepsManager.addStepType(
+//   ClassStep_TRM251_Thermal.type,
+//   ClassStep_TRM251_Thermal,
+//   furnace,
+// );
+// entity.stepsManager.addStepType(
+//   ClassStep_TRM251_goToPrSt.type,
+//   ClassStep_TRM251_goToPrSt,
+//   furnace,
+// );
+// entity.stepsManager.addStepType(
+//   ClassStep_TRM251_ProgLoadToDev.type,
+//   ClassStep_TRM251_ProgLoadToDev,
+//   furnace,
+// );
+// entity.stepsManager.addStepType(
+//   ClassStep_TRM251_Start.type,
+//   ClassStep_TRM251_Start,
+//   furnace,
+// );
+// entity.stepsManager.addStepType(
+//   ClassStep_TRM251_Stop.type,
+//   ClassStep_TRM251_Stop,
+//   furnace,
+// );
 
-let tasks = require("../../devices/OWEN_TRM251/tests/program_tasksList.js");
+// let tasks = require("../../devices/OWEN_TRM251/tests/program_tasksList.js");
 
-setTimeout(() => {
-  console.log("------------- entity.stepsManager= ---------------");
-  console.dir(entity.stepsManager.program, { depth: 2, colors: true });
-}, 5000);
+// setTimeout(() => {
+//   console.log("------------- entity.stepsManager= ---------------");
+//   console.dir(entity.stepsManager.program, { depth: 2, colors: true });
+// }, 5000);
 // entity.stepsManager.createProgram(tasks);
 
 // // --- створюємо та реєструємо прилад №2 -  центр камери
@@ -113,12 +113,22 @@ setTimeout(() => {
 // let dev3 = new MB110({ iface: ifaceW2, addr: 16, id: "mb110", addT: 0 });
 // entity.devicesManager.addDevice(dev3.id, dev3);
 
+for (const addr of [71, 72, 73]) {
+  const dev = new MaxPRO_645({
+    iface: ifaceW2,
+    addr,
+    id: "maxpro" + addr,
+    emulation: true,
+  });
+  entity.devicesManager.addDevice(dev.id, dev);
+}
+
 // --------------  налаштування менеджера термічного процесу ----------------------
 let taskThermal = entity.tasksManager.getTask("taskThermal");
 // додаємо прилади, що беруть участь в процесі
 // console.log("dev3=", dev3.id);
 // console.dir(dev3);
-taskThermal.addDevice(furnace);
+// taskThermal.addDevice(furnace);
 // taskThermal.addDevice(dev2);
 
 // --------------  налаштування менеджера логування процесу ----------------------
@@ -154,50 +164,50 @@ let units = { ua: `°C`, en: `°C`, ru: `°C` };
 // }); //logger.addReg(
 
 // ---- додаємо регістр для логування + його опис
-logger.addReg({
-  id: "T1",
-  units,
-  header: {
-    ua: `Піч`,
-    en: `Furnace`,
-    ru: `Печь`,
-  },
-  comment: {
-    ua: `Поточна температура в печі`,
-    en: `Current temperature in furnace`,
-    ru: `Текущая температура в печи`,
-  },
-  getValue: async () => {
-    // повинна повертати числове значення регістру
-    let t = await entity.devicesManager.getDevice("furnace").getRegister("T1"); //TRM251
-    // let t = await entity.devicesManager.getDevice("furnace").getT(); //TRP08
-    if (t === null || t === undefined) t = -5;
-    return t;
-  },
-}); //logger.addReg(
+// logger.addReg({
+//   id: "T1",
+//   units,
+//   header: {
+//     ua: `Піч`,
+//     en: `Furnace`,
+//     ru: `Печь`,
+//   },
+//   comment: {
+//     ua: `Поточна температура в печі`,
+//     en: `Current temperature in furnace`,
+//     ru: `Текущая температура в печи`,
+//   },
+//   getValue: async () => {
+//     // повинна повертати числове значення регістру
+//     let t = await entity.devicesManager.getDevice("furnace").getRegister("T1"); //TRM251
+//     // let t = await entity.devicesManager.getDevice("furnace").getT(); //TRP08
+//     if (t === null || t === undefined) t = -5;
+//     return t;
+//   },
+// }); //logger.addReg(
 
 // ---- додаємо регістр для логування + його опис
-logger.addReg({
-  id: "tT",
-  units,
-  header: {
-    ua: `Ціль`,
-    en: `Goal`,
-    ru: `Цель`,
-  },
-  comment: {
-    ua: `Поточне значення уставки`,
-    en: `Current set point`,
-    ru: `Текущее задание`,
-  },
-  getValue: async () => {
-    // повинна повертати числове значення регістру
-    let t = await entity.devicesManager.getDevice("furnace").getRegister("tT"); //TRM251
-    // let t = await entity.devicesManager.getDevice("furnace").getT(); //TRP08
-    t = t == null || t === undefined ? 0 : t;
-    return t;
-  },
-}); //logger.addReg(
+// logger.addReg({
+//   id: "tT",
+//   units,
+//   header: {
+//     ua: `Ціль`,
+//     en: `Goal`,
+//     ru: `Цель`,
+//   },
+//   comment: {
+//     ua: `Поточне значення уставки`,
+//     en: `Current set point`,
+//     ru: `Текущее задание`,
+//   },
+//   getValue: async () => {
+//     // повинна повертати числове значення регістру
+//     let t = await entity.devicesManager.getDevice("furnace").getRegister("tT"); //TRM251
+//     // let t = await entity.devicesManager.getDevice("furnace").getT(); //TRP08
+//     t = t == null || t === undefined ? 0 : t;
+//     return t;
+//   },
+// }); //logger.addReg(
 // // ---- додаємо регістр для логування + його опис
 // logger.addReg({
 //   id: "mode",
@@ -236,7 +246,7 @@ entity.processManager.afterAll = async function () {
   // ---- зупиняємо нагрівання
   // await dev.setOutput(0);
   // await dev.start({ tT: 20, H: 0, Y: 1, o: 2 });
-  await this.devicesManager.getDevice("furnace").stop();
+  // await this.devicesManager.getDevice("furnace").stop();
   return;
   // ---- запускаємо менеджер процесів
 };
@@ -256,12 +266,12 @@ if (!module.parent) {
     await dummy(5000);
     let regs = entity.loggerManager.regs;
     while (true) {
-      regs["T1"].getValue().then((res) => {
-        console.log("T1=", res);
-      });
-      regs["tT"].getValue().then((res) => {
-        console.log("tT=", res);
-      });
+      // regs["T1"].getValue().then((res) => {
+      //   console.log("T1=", res);
+      // });
+      // regs["tT"].getValue().then((res) => {
+      //   console.log("tT=", res);
+      // });
       // regs["T2"].getValue().then((res) => {
       //   console.log("T2=", res);
       // });

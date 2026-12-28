@@ -1,0 +1,53 @@
+.maxpro-645(
+  :class="rootClass"
+  :title="commentText"
+)
+  .maxpro-645__head
+    h3.maxpro-645__title {{ headerText }}
+    span.maxpro-645__sn(v-if="headers") SN {{ headers.SN }}
+  .maxpro-645__fields(v-if="headers")
+    .maxpro-645__field(
+      v-for="reg in fieldRegs"
+      :key="reg.id"
+      :title="regTitle(reg)"
+    )
+      span.maxpro-645__label {{ regLabel(reg) }}
+      NumberField(
+        v-if="reg.type === 'number'"
+        :model-value="fieldValue(reg.id)"
+        :min="reg.min"
+        :max="reg.max"
+        :disabled="isReadonly(reg)"
+        @update:model-value="setDraft(reg.id, $event)"
+      )
+      LampField(
+        v-else-if="reg.type === 'lamp'"
+        :model-value="fieldValue(reg.id)"
+      )
+      SwitchField(
+        v-else-if="reg.type === 'switch'"
+        :model-value="fieldValue(reg.id)"
+        :disabled="isReadonly(reg)"
+        @update:model-value="setDraft(reg.id, $event)"
+      )
+      TextField(
+        v-else
+        :model-value="String(fieldValue(reg.id) ?? '')"
+        :disabled="isReadonly(reg)"
+        @update:model-value="setDraft(reg.id, $event)"
+      )
+      span.maxpro-645__units(v-if="unitsText(reg)") {{ unitsText(reg) }}
+  .maxpro-645__actions(v-if="full")
+    Button(
+      text="Cancel"
+      bg-color="#7f8c8d"
+      :disabled="!dirty"
+      @click="cancel"
+    )
+    Button(
+      text="Ok"
+      bg-color="#2e7d32"
+      :disabled="!dirty"
+      @click="ok"
+    )
+  p.maxpro-645__error(v-if="error") {{ error }}
