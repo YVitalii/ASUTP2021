@@ -1,0 +1,55 @@
+.trp08.full(
+  :class="rootClass"
+  :title="cardTitle"
+)
+  .trp08__header {{ headerLine }}
+  .trp08__fields(v-if="headers")
+    .trp08__field(
+      v-for="reg in fieldRegs"
+      :key="reg.id"
+      :class="fieldClass(reg)"
+      :title="regTitle(reg)"
+    )
+      span.trp08__label {{ reg.id }}
+      NumberField(
+        v-if="reg.type === 'number'"
+        :model-value="numberValue(reg.id)"
+        :min="reg.min"
+        :max="reg.max"
+        :disabled="isReadonly(reg)"
+        @update:model-value="setDraft(reg.id, $event)"
+      )
+      TimeField(
+        v-else-if="reg.type === 'timer'"
+        :model-value="numberValue(reg.id)"
+        :disabled="isReadonly(reg)"
+        @update:model-value="setTimer(reg.id, $event)"
+      )
+      TextField(
+        v-else
+        :model-value="String(numberValue(reg.id))"
+        :disabled="isReadonly(reg)"
+        @update:model-value="setDraft(reg.id, $event)"
+      )
+      span.trp08__units(v-if="unitsText(reg)") {{ unitsText(reg) }}
+  .trp08__actions
+    Button(
+      text="Скасувати"
+      bg-color="#6e756f"
+      :disabled="state.offLine || !dirty || busy"
+      @click="cancel"
+    )
+    Button(
+      text="Ok"
+      bg-color="#15803d"
+      :disabled="state.offLine || !dirty || busy"
+      @click="ok"
+    )
+    Button(
+      :text="running ? 'Стоп' : 'Пуск'"
+      :title="stateNoteText"
+      :bg-color="running ? '#c2410c' : '#15803d'"
+      :disabled="state.offLine || busy"
+      @click="toggleRun"
+    )
+  p.trp08__error(v-if="error") {{ error }}

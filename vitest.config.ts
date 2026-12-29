@@ -12,6 +12,7 @@ export default defineConfig({
       "./vueComponents/programManager/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}",
       "./vueComponents/fields/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}",
       "./devices/WAD-MIO-MAXPro-645/views/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}",
+      "./devices/trp08/vue/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}",
     ],
   },
 });

@@ -9,13 +9,15 @@ class MaxPro645Emulator {
    * @param {Object} [props={}]
    * @param {String} [props.id]
    * @param {Number} props.addr - адреса приладу в мережі RS485
-   * @param {Number} [props.SN=1] - серійний номер
+   * @param {Number} [props.SN] - серійний номер; якщо не задано, випадкове ціле 0...100
    */
   constructor(props = {}) {
     this.id = props.id;
     this.addr = props.addr;
     this.SN =
-      typeof props.SN == "number" && Number.isFinite(props.SN) ? props.SN : 1;
+      typeof props.SN == "number" && Number.isFinite(props.SN)
+        ? props.SN
+        : Math.floor(Math.random() * 101);
     this.DO = 0;
     this.DI = 0;
     this.AO = 0;

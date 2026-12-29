@@ -54,7 +54,7 @@ const state = reactive<StateData>({
   AO: 0,
   DI: 0,
   DO: 0,
-  offLine: false,
+  offLine: true,
 });
 const draft = reactive<Record<string, number>>({});
 const error = ref("");
@@ -75,8 +75,8 @@ const dirty = computed(() =>
 const rootClass = computed(() => ({
   compact: !full.value,
   full: full.value,
-  offline: state.offLine,
-  online: !state.offLine,
+  device_offLine: state.offLine,
+  device_onLine: !state.offLine,
 }));
 
 function deviceUrl(path: string) {
@@ -97,8 +97,26 @@ function fieldValue(id: string) {
 }
 
 function isReadonly(reg: RegInfo) {
-  if (!full.value) return true;
+  if (!full.value || state.offLine) return true;
   return reg.readonly === true;
+}
+
+function fieldClass(reg: RegInfo) {
+  const readonly = isReadonly(reg);
+  if (reg.id === "AI") {
+    return {
+      device_currentValue: true,
+      readOnly: readonly,
+    };
+  }
+  if (reg.id === "AO") {
+    return {
+      device_goal: true,
+      device_goal_readOnly: readonly,
+      readOnly: readonly,
+    };
+  }
+  return { readOnly: readonly };
 }
 
 function regLabel(reg: RegInfo) {
@@ -179,11 +197,12 @@ function schedulePoll() {
 }
 
 function cancel() {
+  if (state.offLine) return;
   copyStateToDraft();
 }
 
 async function ok() {
-  if (!dirty.value) return;
+  if (state.offLine || !dirty.value) return;
   const body: Record<string, number> = {};
   for (const reg of fieldRegs.value) {
     if (isReadonly(reg)) continue;
@@ -226,26 +245,14 @@ onUnmounted(() => {
 
 <style scoped>
 .maxpro-645 {
-  border: 1px solid #42b860;
+  border: 1px solid #d7d1c4;
   border-radius: 8px;
-  background-color: #f0fdf4;
-  color: #35495e;
   padding: 10px;
 }
 
 .maxpro-645.compact {
   padding: 6px 8px;
   font-size: 12px;
-}
-
-.maxpro-645.offline {
-  background-color: #fdf0f7;
-  border: 2px solid #b84252;
-}
-
-.maxpro-645.online {
-  background-color: #f0fdf4;
-  border: 1px solid #42b860;
 }
 
 .maxpro-645__head {

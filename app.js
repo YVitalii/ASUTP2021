@@ -74,6 +74,9 @@ app.use(
 // app.use(flash());
 
 app.use(express.static(path.join(__dirname, "public")));
+app.get("/deviceStyles.css", (req, res) => {
+  res.sendFile(path.join(__dirname, "deviceStyles.css"));
+});
 
 app.use(function (req, res, next) {
   res.set("Acess-Control-Allow-Origin", `http://${ipAddr}:3001`);

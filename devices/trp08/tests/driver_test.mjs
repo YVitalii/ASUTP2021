@@ -47,7 +47,7 @@ describe("trp08 driver", () => {
 
   it("state читає код пуску і приймає лише 17 або 1", () => {
     const reg = driver.regs.get("state");
-    expect(reg.get_(Buffer.from([0x00, 23])).data.value).toBe(23);
+    expect(reg.get_(Buffer.from([0x00, 27])).data.value).toBe(27);
     expect(reg._set(17).data.data).toBe(17);
     expect(reg._set(5).err).toMatch(/17/);
   });

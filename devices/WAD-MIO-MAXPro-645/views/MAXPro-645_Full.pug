@@ -10,6 +10,7 @@
       v-for="reg in fieldRegs"
       :key="reg.id"
       :title="regTitle(reg)"
+      :class="fieldClass(reg)"
     )
       span.maxpro-645__label {{ regLabel(reg) }}
       NumberField(
@@ -41,13 +42,13 @@
     Button(
       text="Cancel"
       bg-color="#7f8c8d"
-      :disabled="!dirty"
+      :disabled="state.offLine || !dirty"
       @click="cancel"
     )
     Button(
       text="Ok"
       bg-color="#2e7d32"
-      :disabled="!dirty"
+      :disabled="state.offLine || !dirty"
       @click="ok"
     )
   p.maxpro-645__error(v-if="error") {{ error }}

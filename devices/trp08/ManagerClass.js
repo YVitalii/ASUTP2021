@@ -1,3 +1,4 @@
+const path = require("path");
 const ClassDevManagerGeneral = require("../classDeviceGeneral/Manager/ClassDevManagerGeneral.js");
 const driver = require("./driver.js");
 const log = require("../../tools/log.js");
@@ -114,15 +115,18 @@ class ClassManager extends ClassDevManagerGeneral {
     return 1;
   }
 
-  getCompactHtml(props = {}) {
-    const res = this.getAll();
-    res.baseUrl = (props.baseUrl || "") + this.id + "/getRegs";
-    res.regs = this.getRegsForHtml();
-    return pug.renderFile(__dirname + "/views/main.pug", {
-      device: this,
-      prefix: props.prefix || "",
-      res,
+  renderHtml(fullComponent, props = {}) {
+    const root = props && props.baseUrl ? String(props.baseUrl).replace(/\/?$/, "/") : "";
+    return pug.renderFile(path.join(__dirname, "vue", "container.pug"), {
+      id: this.id,
+      prefix: props && props.prefix ? props.prefix : "",
+      baseUrl: root ? root + this.id : "",
+      fullComponent: fullComponent === true,
     });
+  }
+
+  getCompactHtml(props = {}) {
+    return this.renderHtml(false, props);
   }
 
   getRegsForHtml() {
@@ -136,7 +140,7 @@ class ClassManager extends ClassDevManagerGeneral {
   }
 
   getFullHtml(props) {
-    return this.getCompactHtml(props);
+    return this.renderHtml(true, props);
   }
 }
 

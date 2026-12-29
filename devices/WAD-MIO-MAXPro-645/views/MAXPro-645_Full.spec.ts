@@ -102,6 +102,9 @@ describe("MAXPro-645_Full", () => {
 
     expect(wrapper.attributes("title")).toBe("Модуль вводу-виводу");
     expect(wrapper.classes()).toContain("compact");
+    expect(wrapper.classes()).toContain("device_onLine");
+    expect(wrapper.find(".device_currentValue").exists()).toBe(true);
+    expect(wrapper.find(".device_goal_readOnly").exists()).toBe(true);
     expect(wrapper.findAll("input[type='number']").every((el) => el.element.disabled)).toBe(
       true,
     );
@@ -218,7 +221,27 @@ describe("MAXPro-645_Full", () => {
       props: { deviceId: "flowN2" },
     });
     await flushPromises();
-    expect(wrapper.classes()).toContain("offline");
+    expect(wrapper.classes()).toContain("device_offLine");
+  });
+
+  it("без зв'язку кнопки fullComponent disabled", async () => {
+    post.mockImplementation(async (url: string, body?: Record<string, unknown>) => {
+      if (url.endsWith("/get/headers")) {
+        return headersResponse(body?.fullComponent === true);
+      }
+      if (url.endsWith("/get/state")) return stateResponse({ offLine: true });
+      return { err: null, data: {} };
+    });
+
+    const wrapper = mount(MaxPro645Full, {
+      props: { deviceId: "flowN2", fullComponent: true },
+    });
+    await flushPromises();
+    expect(wrapper.classes()).toContain("device_offLine");
+    expect(wrapper.findAll("button").every((btn) => btn.element.disabled)).toBe(true);
+    expect(wrapper.findAll("input[type='number']").every((el) => el.element.disabled)).toBe(
+      true,
+    );
   });
 
   it("опитує стан кожні 20 с", async () => {

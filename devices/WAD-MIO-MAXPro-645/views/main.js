@@ -1,4 +1,5 @@
 import { createApp } from "vue";
+import "../../../deviceStyles.css";
 import MaxPro645Full from "./MAXPro-645_Full.vue";
 
 const containers = document.querySelectorAll(".MAXPro645");

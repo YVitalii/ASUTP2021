@@ -1,0 +1,87 @@
+/* Шкала кольорів приладів.
+ * 60% теплий кремовий, 30% пісочно-білий, текст оливковий,
+ * 10% смарагд, додатковий акцент — теракота.
+ * readonly-значення завжди темно-сірі.
+ */
+:root {
+  --device-bg: #faf8f5;
+  --device-surface: #f0ece1;
+  --device-text: #1c2621;
+  --device-accent: #15803d;
+  --device-accent-soft: #e3f2e8;
+  --device-alert: #c2410c;
+  --device-readonly: #4a524e;
+  --device-muted: #e4e0d6;
+  --device-muted-text: #6e756f;
+  --device-line: #d7d1c4;
+}
+
+html.page-root,
+html.page-root body {
+  background: var(--device-bg);
+  color: var(--device-text);
+}
+
+.device_offLine {
+  background: var(--device-muted);
+  color: var(--device-muted-text);
+  border-color: var(--device-line) !important;
+}
+
+.device_onLine,
+.device_waiting {
+  background: var(--device-surface);
+  color: var(--device-text);
+  border-color: var(--device-line) !important;
+}
+
+.device_running {
+  background: var(--device-accent-soft);
+  color: var(--device-text);
+  border-color: var(--device-accent) !important;
+}
+
+.device_currentValue,
+.device_currentValue input,
+.device_currentValue input:disabled {
+  color: var(--device-alert) !important;
+  -webkit-text-fill-color: var(--device-alert);
+  opacity: 1;
+}
+
+.device_goal,
+.device_goal input,
+.device_goal input:disabled {
+  color: var(--device-accent) !important;
+  -webkit-text-fill-color: var(--device-accent);
+  opacity: 1;
+}
+
+.device_currentValue.readOnly,
+.device_currentValue.readOnly input,
+.device_currentValue.readOnly input:disabled,
+.device_goal.readOnly,
+.device_goal.readOnly input,
+.device_goal.readOnly input:disabled,
+.device_goal_readOnly,
+.device_goal_readOnly input,
+.device_goal_readOnly input:disabled {
+  color: var(--device-readonly) !important;
+  -webkit-text-fill-color: var(--device-readonly);
+  opacity: 1;
+}
+
+.device_offLine .device_currentValue,
+.device_offLine .device_currentValue.readOnly,
+.device_offLine .device_currentValue input,
+.device_offLine .device_currentValue input:disabled,
+.device_offLine .device_goal,
+.device_offLine .device_goal.readOnly,
+.device_offLine .device_goal_readOnly,
+.device_offLine .device_goal input,
+.device_offLine .device_goal input:disabled,
+.device_offLine .device_goal_readOnly input,
+.device_offLine .device_goal_readOnly input:disabled {
+  color: var(--device-readonly) !important;
+  -webkit-text-fill-color: var(--device-readonly);
+}

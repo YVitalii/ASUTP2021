@@ -19,8 +19,8 @@ const lit = computed(() => Number(props.modelValue) === 1);
 <style scoped>
 .lamp-field {
   display: inline-block;
-  width: 14px;
-  height: 14px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: 1px solid #888;
   background-color: #d0d0d0;

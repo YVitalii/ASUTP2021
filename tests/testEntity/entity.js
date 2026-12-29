@@ -55,7 +55,7 @@ const ifaceW2 = require("../../conf_iface.js").w2;
 
 // ----------------------------- прилади -----------------
 // --- менеджери
-// const TRP08 = require("../../devices/trp08/manager.js");
+const TRP08 = require("../../devices/trp08/manager.js");
 // const TRM251 = require("../../devices/OWEN_TRM251/manager.js");
 const MaxPRO_645 = require("../../devices/WAD-MIO-MAXPro-645/manager.js");
 // --- створюємо та реєструємо прилад №1 - той що стоїть в печі
@@ -119,6 +119,50 @@ for (const addr of [71, 72, 73]) {
     addr,
     id: "maxpro" + addr,
     emulation: true,
+  });
+  entity.devicesManager.addDevice(dev.id, dev);
+}
+
+for (const item of [
+  {
+    id: "furnace",
+    addr: 2,
+    header: { ua: "Піч", en: "Furnace", ru: "Печь" },
+    comment: {
+      ua: "Температура в Печі",
+      en: "Temperature in Furnace",
+      ru: "Температура в Печи",
+    },
+  },
+  {
+    id: "retort",
+    addr: 4,
+    header: { ua: "Реторта", en: "Retort", ru: "Реторта" },
+    comment: {
+      ua: "Температура в Реторті",
+      en: "Temperature in Retort",
+      ru: "Температура в Реторте",
+    },
+  },
+
+  {
+    id: "utilizator",
+    addr: 6,
+    header: { ua: "Утилізатор", en: "Utilizator", ru: "Утилизатор" },
+    comment: {
+      ua: "Температура в Утилизаторі",
+      en: "Temperature in Utilizator",
+      ru: "Температура в Утилизаторе",
+    },
+  },
+]) {
+  const dev = new TRP08({
+    iface: ifaceW2,
+    addr: item.addr,
+    id: item.id,
+    emulation: true,
+    header: item.header,
+    comment: item.comment,
   });
   entity.devicesManager.addDevice(dev.id, dev);
 }

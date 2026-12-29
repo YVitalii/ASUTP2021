@@ -13,7 +13,7 @@ module.exports = [
     },
     type: "number",
     readonly: true,
-    obsolescence: 60,
+    obsolescence: 3600,
   },
   {
     id: "AI",
@@ -32,7 +32,7 @@ module.exports = [
     min: 0,
     max: 100,
     readonly: true,
-    obsolescence: 20,
+    obsolescence: 30,
   },
   {
     id: "AO",
@@ -50,7 +50,7 @@ module.exports = [
     type: "number",
     min: 0,
     max: 100,
-    obsolescence: 20,
+    obsolescence: 30,
   },
   {
     id: "DI",
@@ -68,7 +68,7 @@ module.exports = [
     min: 0,
     max: 1,
     readonly: true,
-    obsolescence: 20,
+    obsolescence: 30,
   },
   {
     id: "DO",
@@ -85,6 +85,6 @@ module.exports = [
     type: "switch",
     min: 0,
     max: 1,
-    obsolescence: 20,
+    obsolescence: 30,
   },
 ];

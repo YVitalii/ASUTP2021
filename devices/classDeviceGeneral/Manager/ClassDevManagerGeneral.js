@@ -6,6 +6,9 @@ let test = require("../../../config.js").test;
 const ClassDeviceRegGeneral = require("./ClassDevManagerRegGeneral.js");
 const ClassGeneral = require("../../../ClassGeneral.js");
 const pug = require("pug");
+const path = require("path");
+const fs = require("fs");
+const express = require("express");
 
 const timeoutErrorsCounterMax = 5;
 
@@ -107,6 +110,7 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
     props.emulation = props.emulation === true;
     this.emulation = props.emulation;
     this.emulate = this.emulation;
+    this.managerDir = props.managerDir || null;
     if (this.emulation) {
       if (!props.managerDir) {
         throw new Error(
@@ -481,7 +485,9 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
   async getRegDirectly(regName) {
     const reg = this.regs[regName];
     if (!reg) {
-      throw new Error(this.ln + `getRegDirectly: regs[${regName}] is undefined!`);
+      throw new Error(
+        this.ln + `getRegDirectly: regs[${regName}] is undefined!`,
+      );
     }
     return this.iteration(this.driver.getRegPromise.bind(this.driver), {
       iface: this.iface,
@@ -499,7 +505,9 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
   async setRegDirectly(regName, value) {
     const reg = this.regs[regName];
     if (!reg) {
-      throw new Error(this.ln + `setRegDirectly: regs[${regName}] is undefined!`);
+      throw new Error(
+        this.ln + `setRegDirectly: regs[${regName}] is undefined!`,
+      );
     }
     return this.iteration(this.driver.setRegPromise.bind(this.driver), {
       iface: this.iface,
@@ -578,6 +586,45 @@ module.exports = class ClassDevManagerGeneral extends ClassGeneral {
 
     return reg.value;
   } //async getRegister(regName)
+
+  /**
+   * Повертає Express-роутер, прив'язаний до конкретного приладу.
+   * Роутер береться з `managerDir/routes` цього типу приладу.
+   * @param {ClassDevManagerGeneral} device
+   * @returns {express.Router}
+   */
+  static router(device) {
+    if (!device) {
+      throw new Error("ClassDevManagerGeneral.router: device must be defined");
+    }
+    if (device._httpRouter) {
+      return device._httpRouter;
+    }
+
+    let boundRouter = null;
+    if (typeof device.constructor.createRouter === "function") {
+      boundRouter = device.constructor.createRouter(device);
+    } else if (device.managerDir) {
+      const routesFile = path.join(device.managerDir, "routes", "index.js");
+      if (fs.existsSync(routesFile)) {
+        const createRouter = require(routesFile);
+        if (typeof createRouter === "function") {
+          boundRouter = createRouter(device);
+        }
+      }
+    }
+
+    device._httpRouter = boundRouter || express.Router();
+    return device._httpRouter;
+  }
+
+  /**
+   * Обробляє HTTP-запит цього приладу.
+   * @returns результат ClassDevManagerGeneral.router(this)
+   */
+  router(req, res, next) {
+    return ClassDevManagerGeneral.router(this)(req, res, next);
+  }
 
   /**
    * Повертає html з компактним поданням пристрою

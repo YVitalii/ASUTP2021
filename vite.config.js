@@ -32,6 +32,7 @@ const vueEntryPoints = {
     "./devices/WAD-MIO-MAXPro-645/views",
     "main.js"
   ),
+  device_trp08: path.resolve(__dirname, "./devices/trp08/vue", "main.js"),
   UserConfirmationStep: path.resolve(
     __dirname,
     "./controllers/UserConfirmationStep/vue",

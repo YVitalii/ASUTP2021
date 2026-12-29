@@ -94,6 +94,7 @@ module.exports = class ClassDevManagerRegGeneral extends ClassGeneral {
    * @returns true - якщо данні ще не застаріли, false - застаріли
    */
   isActual() {
+    if (this._value == null) return false;
     return this.obsolescence * 1000 > new Date().getTime() - this.timestamp;
   }
 

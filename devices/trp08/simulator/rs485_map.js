@@ -65,12 +65,12 @@ function createRs485Map(sim) {
   const regs = sim.thermoRegulator.regs;
 
   return {
-    // 0x0000 state: читання 7=стоп, 23=пуск, 71=аварія;
+    // 0x0000 state: читання 7=стоп, 27=пуск, 71=аварія;
     // запис 17=пуск, 1=стоп
     0x0000: {
       get: () => {
         if (sim.thermoRegulator.state === "error") return word(71);
-        if (isRunning(sim)) return word(23);
+        if (isRunning(sim)) return word(27);
         return word(7);
       },
       set: (buffer) => {

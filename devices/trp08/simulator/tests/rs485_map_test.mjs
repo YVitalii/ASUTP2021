@@ -35,7 +35,7 @@ describe("rs485_map", () => {
     sim.rs485_map[0x0000].set(word(17));
 
     expect(sim.thermoRegulator.state).toBe("heating");
-    expect(sim.rs485_map[0x0000].get()).toEqual(word(23));
+    expect(sim.rs485_map[0x0000].get()).toEqual(word(27));
   });
 
   it("за 1 зупиняє програму", () => {

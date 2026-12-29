@@ -1,0 +1,26 @@
+.col-12.mb-2
+  div.TRP08(
+    id=(prefix || "") + id
+    data-device-id=id
+    data-full=fullComponent ? "true" : "false"
+    data-base-url=baseUrl || ""
+  )
+script.
+  if (!window.__deviceTrp08Assets) {
+    window.__deviceTrp08Assets = true;
+    var style = document.createElement("link");
+    style.rel = "stylesheet";
+    style.href = "/device_trp08/assets/device_trp08.css";
+    document.head.appendChild(style);
+    var loadDeviceTrp08 = function () {
+      var script = document.createElement("script");
+      script.type = "module";
+      script.src = "/device_trp08/device_trp08.js";
+      document.body.appendChild(script);
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", loadDeviceTrp08);
+    } else {
+      loadDeviceTrp08();
+    }
+  }

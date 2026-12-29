@@ -36,7 +36,7 @@ describe("Trp08Simulator send", () => {
 
     expect(sim.thermoRegulator.state).toBe("heating");
     expect(sim.send(Buffer.from([3, 0x00, 0x00, 0x00, 0x01]))).toEqual(
-      Buffer.from([0x00, 23]),
+      Buffer.from([0x00, 27]),
     );
   });
 

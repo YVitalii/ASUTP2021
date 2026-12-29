@@ -10,6 +10,7 @@
     "dev:vue": "vite",
     "dev:vue:mb110-8a": "cross-env VITE_APP_ROOT=./devices/OWEN_MB110-8A/vue vite",
     "dev:vue:maxpro": "cross-env VITE_APP_ROOT=./devices/WAD-MIO-MAXPro-645/views vite",
+    "dev:vue:trp08": "cross-env VITE_APP_ROOT=./devices/trp08/vue vite",
     "dev:vue:component": "cross-env VITE_APP_ROOT=./vueComponents/programEditor vite --host",
     "npm start dev:vue:userConfirmationStep": "cross-env VITE_APP_ROOT=./devices/OWEN_MB110-8A/vue vite",
     "start": "supervisor --no-restart-on error  --watch ./routes,./,./views,./entyties/* ./bin/www",

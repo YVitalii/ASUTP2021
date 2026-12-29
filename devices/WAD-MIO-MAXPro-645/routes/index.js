@@ -6,6 +6,9 @@
  *   headers[lang] — заголовок компонента; id — приховане поле.
  * POST /get/state → { err, data: { AI, AO, DI, DO, offLine } }
  * POST /set → body { DO: 1, AO: 44 } → device.setRegs(...)
+ *
+ * Повні картки всіх приладів: GET /entity/:id/devicesManager/full
+ * HTML береться з manager.getFullHtml().
  */
 const express = require("express");
 const log = require("../../../tools/log.js");
